@@ -119,9 +119,21 @@ export function StoreFooter({ locale }: StoreFooterProps) {
             <h3 className="font-mono-archival text-[11px] font-medium tracking-[0.14em] uppercase text-[#A3A3A3] mb-4">
               {dict.footer.connectHeading}
             </h3>
-            <p className="text-xs leading-relaxed text-[#A3A3A3]">
-              {dict.footer.socialPlaceholder}
-            </p>
+            <ul className="space-y-2.5 text-sm text-[#FAFAFA]/85">
+              <li>
+                <a
+                  href="https://www.instagram.com/sowess.bkk/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 hover:text-white transition-colors"
+                >
+                  <span className="font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#A3A3A3]">
+                    IG
+                  </span>
+                  <span>@sowess.bkk</span>
+                </a>
+              </li>
+            </ul>
           </div>
         </div>
 

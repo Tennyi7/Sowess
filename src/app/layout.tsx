@@ -8,6 +8,14 @@ export const metadata: Metadata = {
   },
   description:
     "SOWESS BKK official storefront. Minimal Luxury Streetwear blended with Vintage, Retro, and Underground identity.",
+  openGraph: {
+    siteName: "SOWESS BKK",
+    title: "SOWESS BKK — Sow the thought. Wear the truth.",
+    description:
+      "Minimal Luxury Streetwear blended with Vintage, Retro, and Underground identity.",
+    images: [{ url: "/brand/sowess-logo-official.jpg", width: 844, height: 360, alt: "SOWESS BKK" }],
+    type: "website",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -5,6 +5,7 @@ import { ProductDetailClient } from "@/components/ProductDetailClient";
 import { ProductCard } from "@/components/ProductCard";
 import { getDictionary, isLocale } from "@/lib/i18n";
 import { getPublicProductBySlug, listPublicProducts } from "@/lib/db/catalogue";
+import { normalizePageTitle } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -18,14 +19,24 @@ export async function generateMetadata({
   const product = await getPublicProductBySlug(slug);
   if (!product) return {};
 
-  const title =
+  const rawTitle =
     (locale === "th" ? product.seo_title_th : product.seo_title_en) ||
     (locale === "th" ? product.title_th : product.title_en);
+  const title = normalizePageTitle(rawTitle);
   const description =
     (locale === "th" ? product.seo_desc_th : product.seo_desc_en) ||
     (locale === "th" ? product.description_th : product.description_en);
+  const ogImg = product.images[0]?.storage_key ?? "/brand/sowess-logo-official.jpg";
 
-  return { title, description };
+  return {
+    title,
+    description,
+    openGraph: {
+      title: `${title} | SOWESS BKK`,
+      description,
+      images: [{ url: ogImg }],
+    },
+  };
 }
 
 export default async function ProductDetailPage({

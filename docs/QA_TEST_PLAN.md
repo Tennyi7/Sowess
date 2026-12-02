@@ -88,3 +88,15 @@
 | 4 | **Next.js 16.4.6 Build (`npm run build`)** | Turbopack compile ผ่านใน `2.5s` ครบทั้ง **28 routes** (รวม `/admin/users`, `/api/admin/export/products`, `/api/admin/export/orders`) | **PASS** |
 | 5 | **Live HTTP Security Verification (Phase 5)** | `/th` คืน `200` พร้อม `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Content-Security-Policy`; CSV Export ไม่ล็อกอินคืน `401/401`; `/admin/users` คืน `307`; Cross-origin `POST /api/checkout` ถูกบล็อก `403` | **PASS** |
 | 6 | **OpenNext Cloudflare Build + Wrangler Dry-Run (Phase 5)** | สร้าง `.open-next/worker.js` สำเร็จ; **`Total Upload: 6503.69 KiB (6.35 MiB uncompressed) / gzip: 1332.44 KiB`** (ต่ำกว่าเพดาน 64 MiB ของ Workers Free มาก) | **PASS** |
+
+---
+
+## 7. บันทึกผลการทดสอบจริง — Phase 6 Launch Readiness (2026-12-02)
+
+| # | ชุดการทดสอบ | ผลลัพธ์จริง | สถานะ |
+| :-: | :--- | :--- | :---: |
+| 1 | **TypeScript (`npm run typecheck`)** | `tsc --noEmit` ผ่าน 0 errors | **PASS** |
+| 2 | **Vitest (`npm test` — Phase 2–6 ครบทุกชุด)** | ผ่านครบ **23/23** (`tests/phase6.test.ts` 5/5 + `phase5` 4/4 + `phase4` 4/4 + `phase3` 5/5 + `phase2` 5/5): ยืนยันไฟล์โลโก้ `sowess-logo-official.jpg` (`FF D8 FF`), แก้ `<title>` ซ้ำ, `robots.ts` บล็อก `/admin`, `/api/`, `/th/order/`, `/en/order/`, `sitemap.ts` ครบ TH/EN และลิงก์ IG `https://www.instagram.com/sowess.bkk/` | **PASS** |
+| 3 | **Next.js 16.4.6 Build (`npm run build`)** | Turbopack compile ผ่านใน `1.92s` ครบทั้ง **30 routes** (รวม `/robots.txt`, `/sitemap.xml`) | **PASS** |
+| 4 | **OpenNext Cloudflare Build + Wrangler Dry-Run (Phase 6)** | สร้าง `.open-next/worker.js` สำเร็จ; **`Total Upload: 6566.07 KiB (6.41 MiB uncompressed) / gzip: 1346.34 KiB`**; ยืนยัน `.open-next/assets/brand/sowess-logo-official.jpg` อยู่ในชุดไฟล์ Static Assets (`41 files`) | **PASS** |
+| 5 | **Live HTTP Home Check (`/th`)** | คืน `200 OK` พร้อม `/brand/sowess-logo-official.jpg` และลิงก์ `https://www.instagram.com/sowess.bkk/` | **PASS** |

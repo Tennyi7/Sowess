@@ -216,7 +216,7 @@ const EN: Dictionary = {
     splitPreSub: "Limited-run pieces with transparent dispatch windows. Mixed carts ship together when ready.",
     splitPreCta: "EXPLORE PRE-ORDER",
     statementLabel: "BRAND MANIFESTO — SOWESS BKK",
-    statementNote: "Official SOWESS BKK distressed logo file will be placed here upon delivery by the brand owner.",
+    statementNote: "Minimal Luxury Streetwear — Bangkok Independent Label",
   },
   shop: {
     title: "SHOP ALL",
@@ -408,7 +408,7 @@ const TH: Dictionary = {
     splitPreSub: "สินค้าผลิตจำนวนจำกัดพร้อมระบุรอบจัดส่งโดยประมาณ ตะกร้าผสมจัดส่งพร้อมกันเมื่อพรีออเดอร์พร้อม",
     splitPreCta: "ดูสินค้าพรีออเดอร์",
     statementLabel: "อัตลักษณ์แบรนด์ — SOWESS BKK",
-    statementNote: "ไฟล์โลโก้ Distressed SOWESS อย่างเป็นทางการจะถูกนำมาวางในตำแหน่งนี้เมื่อเจ้าของแบรนด์จัดส่งไฟล์จริง",
+    statementNote: "Minimal Luxury Streetwear — แบรนด์เสื้อผ้าอิสระจากกรุงเทพฯ",
   },
   shop: {
     title: "สินค้าทั้งหมด",

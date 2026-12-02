@@ -56,8 +56,8 @@
 - **การตัดสินใจ:** ใช้ **Minimal Luxury Streetwear** เป็นโครงสร้างหลัก ผสม **Vintage / Retro / Underground** ผ่าน Typography (`Option T1` เป็นค่าตั้งต้น: `Space Grotesk` + `Inter` + `IBM Plex Sans Thai` + `IBM Plex Mono` ฟรี 0 บาท), Controlled Rawness Texture (เฉพาะพื้น Editorial/Footer) และ Photography โดยรักษาเอกลักษณ์ของโลโก้ `SOWESS` สีขาวแบบ Distressed บนพื้นดำ และสโลแกน `"Sow the thought. Wear the truth."` (รายละเอียดใน `docs/design/BRAND_GUIDELINES.md`)
 
 ### ADR-009: แนวทางการใช้โลโก้ Distressed `SOWESS` บน Header
-- **สถานะ:** **Awaiting Official Primary Logo File from Owner (2026-12-02)**
-- **รายละเอียด:** เจ้าของแบรนด์จะจัดส่งไฟล์ Official Primary Logo ของแบรนด์เอง เมื่อได้รับไฟล์จริงแล้วจะปรับวางบน Header (พื้นดำ/พื้นขาว) ให้เหมาะสมตามคู่มือใน `docs/design/BRAND_GUIDELINES.md` โดยไม่สร้างหรือดัดแปลงโลโก้เอง
+- **สถานะ:** **Accepted & Implemented (2026-12-02 — Phase 6)**
+- **การตัดสินใจ:** ใช้ไฟล์ **Official Primary Logo** ของเจ้าของแบรนด์ (`public/brand/sowess-logo-official.jpg`, `844×360 px` ไม่ดัดแปลงภาพ) โดยใช้ `mix-blend-screen` บนพื้นดำ (Manifesto Band / Footer) และวางในกรอบ **Signature Black Box (`L2`)** บน Header พื้นขาวเพื่อรักษา Distressed Texture 100% พร้อมเชื่อมต่อ Instagram ทางการ `https://www.instagram.com/sowess.bkk/`
 
 ### ADR-010: กฎการแก้ไขย้อนหลังและ Git Checkpoint (Phase Revision & Change Management)
 - **สถานะ:** **Accepted by Owner (2026-12-02)**
