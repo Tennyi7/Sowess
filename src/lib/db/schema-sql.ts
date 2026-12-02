@@ -176,4 +176,33 @@ CREATE TABLE IF NOT EXISTS order_items (
 );
 
 CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
+
+CREATE TABLE IF NOT EXISTS payment_submissions (
+    id TEXT PRIMARY KEY,
+    order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE RESTRICT,
+    storage_key TEXT NOT NULL,
+    mime_type TEXT NOT NULL CHECK (mime_type IN ('image/jpeg','image/png','image/webp')),
+    file_size_bytes INTEGER NOT NULL CHECK (file_size_bytes > 0 AND file_size_bytes <= 5242880),
+    transferred_at_note TEXT NOT NULL DEFAULT '',
+    review_status TEXT NOT NULL CHECK (review_status IN ('pending','approved','rejected','needs_review')),
+    reviewed_by_admin_id TEXT REFERENCES admin_users(id),
+    reviewed_at TEXT,
+    review_note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_payment_submissions_order ON payment_submissions(order_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS shipments (
+    id TEXT PRIMARY KEY,
+    order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE RESTRICT,
+    carrier_name TEXT NOT NULL,
+    tracking_number TEXT NOT NULL,
+    shipped_at TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    created_by_admin_id TEXT NOT NULL REFERENCES admin_users(id),
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_shipments_order ON shipments(order_id, created_at DESC);
 `;

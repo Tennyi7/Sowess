@@ -8,6 +8,8 @@ import {
   listAdminProducts,
   listRecentAuditLogs,
 } from "@/lib/db/catalogue";
+import { listAdminOrders } from "@/lib/db/orders";
+import { formatThb } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -17,10 +19,16 @@ export default async function AdminOverviewPage() {
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin/login");
 
-  const products = await listAdminProducts();
-  const auditLogs = await listRecentAuditLogs(10);
+  const [products, orders, auditLogs] = await Promise.all([
+    listAdminProducts(),
+    listAdminOrders(),
+    listRecentAuditLogs(10),
+  ]);
 
-  const activeCount = products.filter((p) => p.status === "active").length;
+  const pendingPaymentReviews = orders.filter((o) => o.payment_status === "payment_review").length;
+  const grossOrderSatang = orders
+    .filter((o) => o.fulfilment_status !== "cancelled")
+    .reduce((sum, o) => sum + o.grand_total_satang, 0);
   const lowStockVariants = products.flatMap((p) =>
     p.variants.filter((v) => v.is_active === 1 && v.preorder_enabled === 0 && computeVariantAvailableReady(v) <= 3)
   ).length;
@@ -34,37 +42,46 @@ export default async function AdminOverviewPage() {
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E1DD] pb-4">
           <div>
             <p className="font-mono-archival text-[11px] tracking-[0.14em] uppercase text-[#595959]">
-              PHASE 2 — ADMIN CATALOGUE BASICS
+              SOWESS BKK — ADMIN OPERATIONS
             </p>
             <h1 className="mt-1 font-display text-2xl font-semibold uppercase tracking-[0.02em]">
               Operational Overview
             </h1>
             <p className="mt-1 text-xs text-[#595959]">
-              Figures below are operational estimates only, not accounting records. Orders &amp;
-              Payments modules unlock in Phases 3–4.
+              Figures below are operational estimates only, not accounting records.
             </p>
           </div>
-          <Link
-            href="/admin/products/new"
-            className="inline-flex h-10 items-center bg-[#0A0A0A] px-5 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#FAFAFA] hover:bg-[#222222]"
-          >
-            + New Product
-          </Link>
+          <div className="flex gap-2">
+            <Link
+              href="/admin/orders"
+              className="inline-flex h-10 items-center border border-[#111111] bg-white px-4 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#111111] hover:bg-[#ECEBE8]"
+            >
+              Orders ({orders.length})
+            </Link>
+            <Link
+              href="/admin/products/new"
+              className="inline-flex h-10 items-center bg-[#0A0A0A] px-5 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#FAFAFA] hover:bg-[#222222]"
+            >
+              + New Product
+            </Link>
+          </div>
         </div>
 
         {/* Summary Cards */}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <Link href="/admin/orders" className="border border-[#E2E1DD] bg-white p-5 hover:border-[#111111]">
+            <p className="font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#595959]">
+              Pending Slip Reviews
+            </p>
+            <p className="mt-2 font-display text-3xl font-semibold">{pendingPaymentReviews}</p>
+          </Link>
           <div className="border border-[#E2E1DD] bg-white p-5">
             <p className="font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#595959]">
-              Total Products
+              Gross Order Value (Est.)
             </p>
-            <p className="mt-2 font-display text-3xl font-semibold">{products.length}</p>
-          </div>
-          <div className="border border-[#E2E1DD] bg-white p-5">
-            <p className="font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#595959]">
-              Active Storefront
+            <p className="mt-2 font-display text-2xl font-semibold tabular-price">
+              {formatThb(grossOrderSatang)}
             </p>
-            <p className="mt-2 font-display text-3xl font-semibold">{activeCount}</p>
           </div>
           <div className="border border-[#E2E1DD] bg-white p-5">
             <p className="font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#595959]">

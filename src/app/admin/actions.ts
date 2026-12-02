@@ -21,7 +21,19 @@ import {
 } from "@/lib/db/catalogue";
 import { parseThbToSatang } from "@/lib/money";
 import { updateShippingFlatRateAdmin } from "@/lib/db/orders";
+import {
+  addOrderShipmentAdmin,
+  reviewPaymentSubmissionAdmin,
+  savePaymentInstructionsAdmin,
+  updateOrderFulfilmentAdmin,
+} from "@/lib/db/payments";
 import { parseShippingThbToSatang, shippingSettingsSchema } from "@/lib/validation/checkout";
+import {
+  addShipmentSchema,
+  fulfilmentUpdateSchema,
+  paymentReviewSchema,
+  paymentSettingsSchema,
+} from "@/lib/validation/payment";
 import {
   adminLoginSchema,
   adminSetupSchema,
@@ -347,4 +359,145 @@ export async function updateShippingSettingsAction(
 
   revalidatePath("/admin/settings");
   return { success: "Shipping flat rate saved and recorded in audit log." };
+}
+
+export async function savePaymentSettingsAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  let admin;
+  try {
+    admin = await requireAdminPermission("settings:payment_write");
+  } catch {
+    return { error: "Unauthorized." };
+  }
+
+  const parsed = paymentSettingsSchema.safeParse({
+    enabled: formData.get("enabled") === "on",
+    bankName: formData.get("bank_name") ?? "",
+    accountName: formData.get("account_name") ?? "",
+    accountNumber: formData.get("account_number") ?? "",
+    promptPayId: formData.get("promptpay_id") ?? "",
+    instructionsTh: formData.get("instructions_th") ?? "",
+    instructionsEn: formData.get("instructions_en") ?? "",
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid payment settings" };
+  }
+
+  let qrFile: { bytes: Uint8Array; mime: string } | null = null;
+  const rawQr = formData.get("qr_image");
+  if (rawQr instanceof File && rawQr.size > 0) {
+    qrFile = { bytes: new Uint8Array(await rawQr.arrayBuffer()), mime: rawQr.type };
+  }
+
+  try {
+    await savePaymentInstructionsAdmin(admin.id, {
+      ...parsed.data,
+      qrFile,
+      clearQr: formData.get("clear_qr") === "on",
+    });
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to save payment settings" };
+  }
+
+  revalidatePath("/admin/settings");
+  return { success: "Payment settings saved and recorded in audit log." };
+}
+
+export async function reviewPaymentSubmissionAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  let admin;
+  try {
+    admin = await requireAdminPermission("payments:verify");
+  } catch {
+    return { error: "Unauthorized." };
+  }
+
+  const parsed = paymentReviewSchema.safeParse({
+    submissionId: formData.get("submission_id"),
+    decision: formData.get("decision"),
+    reviewNote: formData.get("review_note") ?? "",
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid payment review input" };
+  }
+
+  try {
+    const res = await reviewPaymentSubmissionAdmin(admin.id, parsed.data);
+    revalidatePath("/admin");
+    revalidatePath("/admin/orders");
+    revalidatePath(`/admin/orders/${res.orderId}`);
+    return { success: `Payment status updated to ${res.newPaymentStatus.toUpperCase()} and audited.` };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to update payment status" };
+  }
+}
+
+export async function updateOrderFulfilmentAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  let admin;
+  try {
+    admin = await requireAdminPermission("fulfilment:update");
+  } catch {
+    return { error: "Unauthorized." };
+  }
+
+  const parsed = fulfilmentUpdateSchema.safeParse({
+    orderId: formData.get("order_id"),
+    fulfilmentStatus: formData.get("fulfilment_status"),
+  });
+  if (!parsed.success) {
+    return { error: "Invalid fulfilment status." };
+  }
+
+  try {
+    await updateOrderFulfilmentAdmin(admin.id, parsed.data.orderId, parsed.data.fulfilmentStatus);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to update fulfilment status" };
+  }
+
+  revalidatePath("/admin/orders");
+  revalidatePath(`/admin/orders/${parsed.data.orderId}`);
+  return { success: "Fulfilment status updated and audited." };
+}
+
+export async function addOrderShipmentAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  let admin;
+  try {
+    admin = await requireAdminPermission("fulfilment:update");
+  } catch {
+    return { error: "Unauthorized." };
+  }
+
+  const parsed = addShipmentSchema.safeParse({
+    orderId: formData.get("order_id"),
+    carrierName: formData.get("carrier_name"),
+    trackingNumber: formData.get("tracking_number"),
+    notes: formData.get("notes") ?? "",
+    markAsShipped: formData.get("mark_as_shipped") === "on",
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid shipment details" };
+  }
+
+  try {
+    await addOrderShipmentAdmin(admin.id, parsed.data);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to save shipment" };
+  }
+
+  revalidatePath("/admin/orders");
+  revalidatePath(`/admin/orders/${parsed.data.orderId}`);
+  return { success: "Carrier & tracking number saved and audited." };
 }

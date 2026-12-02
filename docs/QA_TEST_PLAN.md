@@ -63,3 +63,15 @@
 | 3 | **Next.js 16.4.6 Build (`npm run build`)** | Turbopack compile ผ่านใน `2.6s` ครบทั้ง 21 routes (รวม `/[locale]/cart`, `/[locale]/checkout`, `/[locale]/order/[ref]`, `/[locale]/track-order`, `/admin/orders`, `/admin/settings`, `/api/cart/quote`, `/api/checkout`) | **PASS** |
 | 4 | **Live E2E HTTP Checkout & Token Lookup** | `/th/cart`, `/en/checkout`, `/th/track-order` คืน `200`; `POST /api/cart/quote` ตะกร้าผสมคืน `200 (mixed=true, total=398000)`; `POST /api/checkout` คืน `201 (SW-75F3C078 + guestToken)`; ยิงซ้ำด้วยคีย์เดิมคืน `200 (idempotentHit=true)`; เปิดดูด้วยโทเค็นจริงคืน `200` และโทเค็นผิดถูกปฏิเสธ (`ACCESS DENIED`) | **PASS** |
 | 5 | **OpenNext Cloudflare Build + Wrangler Dry-Run (Phase 3)** | สร้าง `.open-next/worker.js` สำเร็จ; **`Total Upload: 6280.20 KiB (6.13 MiB uncompressed) / gzip: 1294.49 KiB`** (ต่ำกว่าเพดาน 64 MiB ของ Workers Free มาก) | **PASS** |
+
+---
+
+## 5. บันทึกผลการทดสอบจริง — Phase 4 Payment & Fulfilment (2026-12-02)
+
+| # | ชุดการทดสอบ | ผลลัพธ์จริง | สถานะ |
+| :-: | :--- | :--- | :---: |
+| 1 | **TypeScript (`npm run typecheck`)** | `tsc --noEmit` ผ่าน 0 errors | **PASS** |
+| 2 | **Vitest (`npm test` — Phase 2 + 3 + 4)** | ผ่านครบ **14/14** (`tests/phase4.test.ts` 4/4 + `phase3.test.ts` 5/5 + `phase2.test.ts` 5/5): ตรวจ Magic Bytes/MIME/5MB ปฏิเสธ SVG/สคริปต์ปลอม/ไฟล์เกินขนาด; สลิปไม่เปลี่ยนเป็น `paid` อัตโนมัติ; ปิดกั้นการเข้าถึงสลิปโดยบุคคลภายนอก; `Mark Paid` ตัด `ready_stock_qty` และปลด `reserved_qty` อย่างแม่นยำ (ออเดอร์ Paid ไม่ถูกยกเลิกเมื่อครบ 2 ชม.); บันทึกขนส่ง/เลขพัสดุและคืนสต็อกเมื่อยกเลิกออเดอร์ค้างชำระ; บันทึก `audit_logs` ครบ | **PASS** |
+| 3 | **Next.js 16.4.6 Build (`npm run build`)** | Turbopack compile ผ่านใน `1.99s` ครบทั้ง **25 routes** (รวม `/admin/orders/[id]`, `/api/orders/[ref]/slips`, `/api/slips/[id]`, `/api/payment-qr`) | **PASS** |
+| 4 | **Live E2E HTTP Security (Phase 4)** | `/api/payment-qr` คืน `404` (ปิดรับเงินจริงเป็นค่าเริ่มต้น); อัปโหลด SVG ถูกปฏิเสธ `400`; อัปโหลด PNG จริงคืน `201 (status=payment_review)`; ขออ่านสลิปแบบไม่ยืนยันตัวตนคืน `403`; ขออ่านสลิปด้วย Guest Token ถูกต้องคืน `200` พร้อม `X-Content-Type-Options: nosniff` และ `Cache-Control: private, no-store, max-age=0` | **PASS** |
+| 5 | **OpenNext Cloudflare Build + Wrangler Dry-Run (Phase 4)** | สร้าง `.open-next/worker.js` สำเร็จ; **`Total Upload: 6413.58 KiB (6.26 MiB uncompressed) / gzip: 1320.92 KiB`** (ต่ำกว่าเพดาน 64 MiB ของ Workers Free มาก) | **PASS** |

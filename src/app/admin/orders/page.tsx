@@ -1,4 +1,5 @@
 import React from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { getCurrentAdmin, hasAnyAdminUser } from "@/lib/auth/admin-auth";
@@ -23,8 +24,8 @@ export default async function AdminOrdersPage() {
             Orders ({orders.length})
           </h1>
           <p className="mt-1 text-xs text-[#595959]">
-            Phase 3 staging/test order view. Private payment slip review, Mark Paid verification,
-            and tracking number entry unlock in Phase 4.
+            Click Review to inspect private payment slips, manually verify bank transfers, update
+            fulfilment status, and record carrier tracking numbers.
           </p>
         </div>
 
@@ -39,12 +40,13 @@ export default async function AdminOrdersPage() {
                 <th className="p-3">Payment</th>
                 <th className="p-3">Fulfilment</th>
                 <th className="p-3">Created (UTC)</th>
+                <th className="p-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E1DD]">
               {orders.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-8 text-center text-[#595959]">
+                  <td colSpan={8} className="p-8 text-center text-[#595959]">
                     No test orders placed yet.
                   </td>
                 </tr>
@@ -75,6 +77,14 @@ export default async function AdminOrdersPage() {
                     </td>
                     <td className="p-3 font-mono-archival text-[11px] text-[#595959]">
                       {o.created_at}
+                    </td>
+                    <td className="p-3 text-right">
+                      <Link
+                        href={`/admin/orders/${o.id}`}
+                        className="border border-[#111111] px-3 py-1.5 font-mono-archival text-[10px] tracking-[0.1em] uppercase hover:bg-[#0A0A0A] hover:text-white"
+                      >
+                        Review &rarr;
+                      </Link>
                     </td>
                   </tr>
                 ))

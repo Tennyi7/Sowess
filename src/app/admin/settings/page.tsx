@@ -2,8 +2,10 @@ import React from "react";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { AdminShippingSettingsForm } from "@/components/AdminShippingSettingsForm";
+import { AdminPaymentSettingsForm } from "@/components/AdminPaymentSettingsForm";
 import { getCurrentAdmin, hasAnyAdminUser } from "@/lib/auth/admin-auth";
 import { getStoreCheckoutConfig } from "@/lib/db/orders";
+import { getPaymentInstructionsConfig } from "@/lib/db/payments";
 import { satangToThbString } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +16,10 @@ export default async function AdminSettingsPage() {
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin/login");
 
-  const config = await getStoreCheckoutConfig();
+  const [config, paymentConfig] = await Promise.all([
+    getStoreCheckoutConfig(),
+    getPaymentInstructionsConfig(),
+  ]);
 
   return (
     <AdminShell>
@@ -24,9 +29,12 @@ export default async function AdminSettingsPage() {
             Store Settings
           </h1>
           <p className="mt-1 text-xs text-[#595959]">
-            Phase 3 shipping configuration. Bank details &amp; PromptPay QR settings unlock in Phase 4.
+            Configure flat shipping fee and owner-provided Bank Transfer / PromptPay QR instructions
+            without editing source code.
           </p>
         </div>
+
+        <AdminPaymentSettingsForm config={paymentConfig} />
 
         <AdminShippingSettingsForm
           currentThb={satangToThbString(config.shippingFlatRateSatang)}
