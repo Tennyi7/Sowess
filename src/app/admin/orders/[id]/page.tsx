@@ -47,6 +47,15 @@ export default async function AdminOrderDetailPage({
               <span className="border border-[#111111] bg-white px-2 py-0.5">
                 Fulfilment: {order.fulfilment_status}
               </span>
+              <span
+                className={`px-2 py-0.5 ${
+                  order.customer_id
+                    ? "bg-[#0A0A0A] text-white"
+                    : "border border-[#E2E1DD] bg-[#F7F6F3] text-[#595959]"
+                }`}
+              >
+                {order.customer_id ? "MEMBER ORDER" : "GUEST ORDER"}
+              </span>
               {order.is_mixed_cart === 1 && (
                 <span className="bg-[#141414] px-2 py-0.5 text-white">
                   MIXED CART (SHIP TOGETHER)

@@ -220,6 +220,9 @@ export interface Dictionary {
     recipientName: string;
     setDefault: string;
     defaultBadge: string;
+    editBtn: string;
+    saveChangesBtn: string;
+    cancelBtn: string;
     deleteBtn: string;
     addAddressBtn: string;
     changePasswordHeading: string;
@@ -474,6 +477,9 @@ const EN: Dictionary = {
     recipientName: "Recipient Name *",
     setDefault: "Set as default",
     defaultBadge: "DEFAULT",
+    editBtn: "Edit",
+    saveChangesBtn: "SAVE CHANGES",
+    cancelBtn: "CANCEL",
     deleteBtn: "Delete",
     addAddressBtn: "SAVE ADDRESS",
     changePasswordHeading: "CHANGE PASSWORD",
@@ -729,6 +735,9 @@ const TH: Dictionary = {
     recipientName: "ชื่อผู้รับ *",
     setDefault: "ตั้งเป็นค่าเริ่มต้น",
     defaultBadge: "ค่าเริ่มต้น",
+    editBtn: "แก้ไข",
+    saveChangesBtn: "บันทึกการแก้ไข",
+    cancelBtn: "ยกเลิก",
     deleteBtn: "ลบ",
     addAddressBtn: "บันทึกที่อยู่",
     changePasswordHeading: "เปลี่ยนรหัสผ่าน",

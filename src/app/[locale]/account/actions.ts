@@ -17,6 +17,7 @@ import {
   createCustomerAddress,
   deleteCustomerAddress,
   setDefaultCustomerAddress,
+  updateCustomerAddress,
   updateCustomerProfile,
 } from "@/lib/db/customers";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
@@ -205,6 +206,53 @@ export async function addCustomerAddressAction(
       locale === "th"
         ? "บันทึกที่อยู่จัดส่งเรียบร้อยแล้ว"
         : "Shipping address saved.",
+  };
+}
+
+export async function updateCustomerAddressAction(
+  locale: Locale,
+  _prev: CustomerActionState,
+  formData: FormData
+): Promise<CustomerActionState> {
+  let customer;
+  try {
+    customer = await requireCustomerSession();
+  } catch {
+    return { error: "Please sign in again to continue." };
+  }
+
+  const addressId = String(formData.get("address_id") ?? "").trim();
+  if (!addressId) {
+    return { error: "Missing address ID." };
+  }
+
+  const parsed = customerAddressSchema.safeParse({
+    label: formData.get("label") ?? "Home",
+    recipient_name: formData.get("recipient_name"),
+    phone: formData.get("phone"),
+    address_line: formData.get("address_line"),
+    subdistrict: formData.get("subdistrict"),
+    district: formData.get("district"),
+    province: formData.get("province"),
+    postal_code: formData.get("postal_code"),
+    is_default: formData.get("is_default") === "on",
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid shipping address." };
+  }
+
+  const updated = await updateCustomerAddress(customer.id, addressId, parsed.data);
+  if (!updated) {
+    return { error: "Address not found." };
+  }
+
+  revalidatePath(`/${locale}/account`);
+  revalidatePath(`/${locale}/checkout`);
+  return {
+    success:
+      locale === "th"
+        ? "อัปเดตที่อยู่จัดส่งเรียบร้อยแล้ว"
+        : "Shipping address updated.",
   };
 }
 

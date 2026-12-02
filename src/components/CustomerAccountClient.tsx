@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useActionState } from "react";
+import React, { useActionState, useState } from "react";
 import {
   addCustomerAddressAction,
   changeCustomerPasswordAction,
   deleteCustomerAccountAction,
   deleteCustomerAddressAction,
   setDefaultCustomerAddressAction,
+  updateCustomerAddressAction,
   updateCustomerProfileAction,
   type CustomerActionState,
 } from "@/app/[locale]/account/actions";
@@ -14,6 +15,126 @@ import type { CustomerAddressRow, CustomerProfileRow } from "@/lib/db/customers"
 import { getDictionary, type Locale } from "@/lib/i18n";
 
 const INITIAL: CustomerActionState = {};
+
+function InlineAddressEditForm({
+  locale,
+  address,
+  onCancel,
+}: {
+  locale: Locale;
+  address: CustomerAddressRow;
+  onCancel: () => void;
+}) {
+  const dict = getDictionary(locale);
+  const [state, formAction, pending] = useActionState(
+    updateCustomerAddressAction.bind(null, locale),
+    INITIAL
+  );
+
+  return (
+    <form action={formAction} className="space-y-2.5 pt-1">
+      <input type="hidden" name="address_id" value={address.id} />
+      {state.error && (
+        <p role="alert" className="border border-[#8F2D2D] bg-[#F9F2F2] p-2 text-[11px] text-[#8F2D2D]">
+          {state.error}
+        </p>
+      )}
+      {state.success && (
+        <p role="status" className="border border-[#244D36] bg-[#F1F6F3] p-2 text-[11px] text-[#244D36]">
+          {state.success}
+        </p>
+      )}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <input
+          name="label"
+          required
+          defaultValue={address.label}
+          placeholder={dict.account.addressLabel}
+          className="h-9 w-full border border-[#E2E1DD] bg-white px-2.5 text-xs focus:border-[#111111] focus:outline-none"
+        />
+        <input
+          name="recipient_name"
+          required
+          defaultValue={address.recipient_name}
+          placeholder={dict.account.recipientName}
+          className="h-9 w-full border border-[#E2E1DD] bg-white px-2.5 text-xs focus:border-[#111111] focus:outline-none"
+        />
+        <input
+          name="phone"
+          type="tel"
+          required
+          defaultValue={address.phone}
+          placeholder={dict.checkout.phone}
+          className="h-9 w-full border border-[#E2E1DD] bg-white px-2.5 text-xs focus:border-[#111111] focus:outline-none"
+        />
+        <input
+          name="postal_code"
+          required
+          maxLength={5}
+          pattern="[0-9]{5}"
+          defaultValue={address.postal_code}
+          placeholder={dict.checkout.postalCode}
+          className="h-9 w-full border border-[#E2E1DD] bg-white px-2.5 font-mono-archival text-xs focus:border-[#111111] focus:outline-none"
+        />
+      </div>
+      <input
+        name="address_line"
+        required
+        defaultValue={address.address_line}
+        placeholder={dict.checkout.addressLine}
+        className="h-9 w-full border border-[#E2E1DD] bg-white px-2.5 text-xs focus:border-[#111111] focus:outline-none"
+      />
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <input
+          name="subdistrict"
+          required
+          defaultValue={address.subdistrict}
+          placeholder={dict.checkout.subdistrict}
+          className="h-9 w-full border border-[#E2E1DD] bg-white px-2.5 text-xs focus:border-[#111111] focus:outline-none"
+        />
+        <input
+          name="district"
+          required
+          defaultValue={address.district}
+          placeholder={dict.checkout.district}
+          className="h-9 w-full border border-[#E2E1DD] bg-white px-2.5 text-xs focus:border-[#111111] focus:outline-none"
+        />
+        <input
+          name="province"
+          required
+          defaultValue={address.province}
+          placeholder={dict.checkout.province}
+          className="h-9 w-full border border-[#E2E1DD] bg-white px-2.5 text-xs focus:border-[#111111] focus:outline-none"
+        />
+      </div>
+      <label className="flex items-center gap-2 text-[11px] text-[#111111] cursor-pointer">
+        <input
+          type="checkbox"
+          name="is_default"
+          defaultChecked={address.is_default === 1}
+          className="h-3.5 w-3.5 accent-[#0A0A0A]"
+        />
+        <span>{dict.account.setDefault}</span>
+      </label>
+      <div className="flex items-center gap-2 pt-1">
+        <button
+          type="submit"
+          disabled={pending}
+          className="h-8 bg-[#0A0A0A] px-3 font-mono-archival text-[10px] tracking-[0.12em] uppercase text-white hover:bg-[#222222] disabled:bg-[#ECEBE8] disabled:text-[#8C8C8C]"
+        >
+          {pending ? "..." : dict.account.saveChangesBtn}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="h-8 border border-[#E2E1DD] bg-white px-3 font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#595959] hover:border-[#111111] hover:text-[#111111]"
+        >
+          {dict.account.cancelBtn}
+        </button>
+      </div>
+    </form>
+  );
+}
 
 export function CustomerAccountClient({
   locale,
@@ -25,6 +146,7 @@ export function CustomerAccountClient({
   addresses: CustomerAddressRow[];
 }) {
   const dict = getDictionary(locale);
+  const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
 
   const [profileState, profileAction, profilePending] = useActionState(
     updateCustomerProfileAction.bind(null, locale),
@@ -120,47 +242,64 @@ export function CustomerAccountClient({
                     : "border-[#E2E1DD] bg-white"
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-archival text-[11px] font-semibold uppercase text-[#111111]">
-                    {addr.label}
-                  </span>
-                  {addr.is_default === 1 && (
-                    <span className="bg-[#0A0A0A] px-2 py-0.5 font-mono-archival text-[9px] tracking-[0.12em] uppercase text-white">
-                      {dict.account.defaultBadge}
-                    </span>
-                  )}
-                </div>
-                <p className="font-medium text-sm text-[#111111]">{addr.recipient_name}</p>
-                <p className="text-[#595959]">{addr.phone}</p>
-                <p className="leading-relaxed text-[#111111]">
-                  {addr.address_line}
-                  <br />
-                  {addr.subdistrict}, {addr.district}
-                  <br />
-                  {addr.province} {addr.postal_code}
-                </p>
-                <div className="flex items-center gap-3 pt-2 border-t border-[#E2E1DD]">
-                  {addr.is_default !== 1 && (
-                    <form action={setDefaultCustomerAddressAction.bind(null, locale)}>
-                      <input type="hidden" name="address_id" value={addr.id} />
+                {editingAddressId === addr.id ? (
+                  <InlineAddressEditForm
+                    locale={locale}
+                    address={addr}
+                    onCancel={() => setEditingAddressId(null)}
+                  />
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono-archival text-[11px] font-semibold uppercase text-[#111111]">
+                        {addr.label}
+                      </span>
+                      {addr.is_default === 1 && (
+                        <span className="bg-[#0A0A0A] px-2 py-0.5 font-mono-archival text-[9px] tracking-[0.12em] uppercase text-white">
+                          {dict.account.defaultBadge}
+                        </span>
+                      )}
+                    </div>
+                    <p className="font-medium text-sm text-[#111111]">{addr.recipient_name}</p>
+                    <p className="text-[#595959]">{addr.phone}</p>
+                    <p className="leading-relaxed text-[#111111]">
+                      {addr.address_line}
+                      <br />
+                      {addr.subdistrict}, {addr.district}
+                      <br />
+                      {addr.province} {addr.postal_code}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-[#E2E1DD]">
                       <button
-                        type="submit"
+                        type="button"
+                        onClick={() => setEditingAddressId(addr.id)}
                         className="font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#111111] underline underline-offset-4 hover:text-[#595959]"
                       >
-                        {dict.account.setDefault}
+                        {dict.account.editBtn}
                       </button>
-                    </form>
-                  )}
-                  <form action={deleteCustomerAddressAction.bind(null, locale)}>
-                    <input type="hidden" name="address_id" value={addr.id} />
-                    <button
-                      type="submit"
-                      className="font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#8F2D2D] hover:underline underline-offset-4"
-                    >
-                      {dict.account.deleteBtn}
-                    </button>
-                  </form>
-                </div>
+                      {addr.is_default !== 1 && (
+                        <form action={setDefaultCustomerAddressAction.bind(null, locale)}>
+                          <input type="hidden" name="address_id" value={addr.id} />
+                          <button
+                            type="submit"
+                            className="font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#111111] underline underline-offset-4 hover:text-[#595959]"
+                          >
+                            {dict.account.setDefault}
+                          </button>
+                        </form>
+                      )}
+                      <form action={deleteCustomerAddressAction.bind(null, locale)}>
+                        <input type="hidden" name="address_id" value={addr.id} />
+                        <button
+                          type="submit"
+                          className="font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#8F2D2D] hover:underline underline-offset-4"
+                        >
+                          {dict.account.deleteBtn}
+                        </button>
+                      </form>
+                    </div>
+                  </>
+                )}
               </div>
             ))}
           </div>

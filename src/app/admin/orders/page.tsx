@@ -81,7 +81,18 @@ export default async function AdminOrdersPage() {
                       )}
                     </td>
                     <td className="p-3">
-                      <p className="font-medium text-[#111111]">{o.customer_name}</p>
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium text-[#111111]">{o.customer_name}</p>
+                        <span
+                          className={`px-1.5 py-0.5 font-mono-archival text-[9px] uppercase ${
+                            o.customer_id
+                              ? "bg-[#0A0A0A] text-white"
+                              : "border border-[#E2E1DD] bg-[#F7F6F3] text-[#595959]"
+                          }`}
+                        >
+                          {o.customer_id ? "MEMBER" : "GUEST"}
+                        </span>
+                      </div>
                       <p className="text-[#595959]">{o.customer_phone}</p>
                     </td>
                     <td className="p-3 font-mono-archival">{o.items.length}</td>
