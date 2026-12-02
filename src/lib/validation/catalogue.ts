@@ -61,7 +61,7 @@ export const variantFormSchema = z
       priceSatang = parseThbToSatang(data.price_thb);
     } catch (err) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["price_thb"],
         message: err instanceof Error ? err.message : "Invalid price",
       });
@@ -73,14 +73,14 @@ export const variantFormSchema = z
         const compareSatang = parseThbToSatang(data.compare_at_thb);
         if (compareSatang < priceSatang) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: "custom",
             path: ["compare_at_thb"],
             message: "Compare-at price must be greater than or equal to selling price",
           });
         }
       } catch {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["compare_at_thb"],
           message: "Invalid compare-at price",
         });
@@ -89,9 +89,42 @@ export const variantFormSchema = z
 
     if (data.preorder_enabled && (!data.preorder_eta_th || !data.preorder_eta_en)) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["preorder_eta_en"],
         message: "Pre-order items must specify an estimated dispatch window in both TH and EN",
+      });
+    }
+  });
+
+export const variantQuickUpdateSchema = z
+  .object({
+    variant_id: z.string().trim().min(1),
+    product_id: z.string().trim().min(1),
+    price_thb: z.string().trim().min(1),
+    ready_stock_qty: z.coerce.number().int().min(0).max(100000),
+    preorder_enabled: z.boolean(),
+    preorder_cap_qty: z
+      .union([z.literal(""), z.coerce.number().int().min(0).max(100000)])
+      .transform((v) => (v === "" ? null : v)),
+    preorder_eta_th: z.string().trim().max(160).default(""),
+    preorder_eta_en: z.string().trim().max(160).default(""),
+    is_active: z.boolean(),
+  })
+  .superRefine((data, ctx) => {
+    try {
+      parseThbToSatang(data.price_thb);
+    } catch (err) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["price_thb"],
+        message: err instanceof Error ? err.message : "Invalid THB price",
+      });
+    }
+    if (data.preorder_enabled && (!data.preorder_eta_th || !data.preorder_eta_en)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["preorder_eta_en"],
+        message: "Pre-order requires estimated dispatch window in both TH and EN",
       });
     }
   });

@@ -25,6 +25,7 @@ import {
   adminSetupSchema,
   productFormSchema,
   variantFormSchema,
+  variantQuickUpdateSchema,
 } from "@/lib/validation/catalogue";
 
 export interface ActionState {
@@ -269,33 +270,50 @@ export async function createVariantAction(
   return { success: "Variant created and recorded in audit log." };
 }
 
-export async function updateVariantQuickAction(formData: FormData): Promise<void> {
-  const admin = await requireAdminPermission("inventory:adjust");
-  const variantId = String(formData.get("variant_id") ?? "");
-  const productId = String(formData.get("product_id") ?? "");
-  const priceThb = String(formData.get("price_thb") ?? "");
-  const readyStock = Number.parseInt(String(formData.get("ready_stock_qty") ?? "0"), 10);
-  const preorderEnabled = formData.get("preorder_enabled") === "on" ? 1 : 0;
-  const capRaw = String(formData.get("preorder_cap_qty") ?? "").trim();
-  const capQty = capRaw === "" ? null : Number.parseInt(capRaw, 10);
-  const etaTh = String(formData.get("preorder_eta_th") ?? "").trim();
-  const etaEn = String(formData.get("preorder_eta_en") ?? "").trim();
-  const isActive = formData.get("is_active") === "on" ? 1 : 0;
+export async function updateVariantQuickAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  let admin;
+  try {
+    admin = await requireAdminPermission("inventory:adjust");
+  } catch {
+    return { error: "Unauthorized." };
+  }
 
-  if (!variantId || !productId) return;
-  const priceSatang = parseThbToSatang(priceThb);
-
-  await updateVariantStockAndPriceAdmin(admin.id, variantId, {
-    price_satang: priceSatang,
-    ready_stock_qty: Math.max(0, Number.isFinite(readyStock) ? readyStock : 0),
-    preorder_enabled: preorderEnabled,
-    preorder_cap_qty: capQty !== null && Number.isFinite(capQty) ? Math.max(0, capQty) : null,
-    preorder_eta_th: etaTh,
-    preorder_eta_en: etaEn,
-    is_active: isActive,
+  const parsed = variantQuickUpdateSchema.safeParse({
+    variant_id: formData.get("variant_id"),
+    product_id: formData.get("product_id"),
+    price_thb: formData.get("price_thb"),
+    ready_stock_qty: formData.get("ready_stock_qty") ?? 0,
+    preorder_enabled: formData.get("preorder_enabled") === "on",
+    preorder_cap_qty: formData.get("preorder_cap_qty") ?? "",
+    preorder_eta_th: formData.get("preorder_eta_th") ?? "",
+    preorder_eta_en: formData.get("preorder_eta_en") ?? "",
+    is_active: formData.get("is_active") === "on",
   });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid variant update" };
+  }
+
+  try {
+    const priceSatang = parseThbToSatang(parsed.data.price_thb);
+    await updateVariantStockAndPriceAdmin(admin.id, parsed.data.variant_id, {
+      price_satang: priceSatang,
+      ready_stock_qty: parsed.data.ready_stock_qty,
+      preorder_enabled: parsed.data.preorder_enabled ? 1 : 0,
+      preorder_cap_qty: parsed.data.preorder_cap_qty,
+      preorder_eta_th: parsed.data.preorder_eta_th,
+      preorder_eta_en: parsed.data.preorder_eta_en,
+      is_active: parsed.data.is_active ? 1 : 0,
+    });
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to update variant" };
+  }
 
   revalidatePath("/th/shop");
   revalidatePath("/en/shop");
-  revalidatePath(`/admin/products/${productId}`);
+  revalidatePath(`/admin/products/${parsed.data.product_id}`);
+  return { success: "Variant saved and audited." };
 }

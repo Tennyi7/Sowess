@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
-import { archiveProductAction } from "@/app/admin/actions";
+import { ConfirmArchiveButton } from "@/components/ConfirmArchiveButton";
 import { getCurrentAdmin, hasAnyAdminUser } from "@/lib/auth/admin-auth";
 import { listAdminProducts } from "@/lib/db/catalogue";
 import { formatThb } from "@/lib/money";
@@ -76,15 +76,7 @@ export default async function AdminProductsPage() {
                         Edit
                       </Link>
                       {p.status !== "archived" && (
-                        <form action={archiveProductAction}>
-                          <input type="hidden" name="product_id" value={p.id} />
-                          <button
-                            type="submit"
-                            className="border border-[#8F2D2D] px-3 py-1.5 font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#8F2D2D] hover:bg-[#8F2D2D] hover:text-white"
-                          >
-                            Archive
-                          </button>
-                        </form>
+                        <ConfirmArchiveButton productId={p.id} productLabel={p.title_en} />
                       )}
                     </div>
                   </td>

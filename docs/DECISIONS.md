@@ -48,7 +48,7 @@
 
 ### ADR-007: ผลการทดสอบ Next.js + OpenNext Cloudflare Spike (Local Build & D1)
 - **สถานะ:** **Verified Locally (2026-12-02) — Live Remote 10 ms CPU Pending Deployment Phase**
-- **ผลการวัดจริง:** Next.js `15.5.29` (`output: "standalone"`) + `@opennextjs/cloudflare 1.20.19` + `wrangler 4.170.0` สร้าง Worker Bundle ขนาด **4.48 MiB uncompressed / 913.31 KiB gzip** (ต่ำกว่าเพดาน 64 MiB ของ Workers Free มาก) และเชื่อมต่อ Local Cloudflare D1 (Miniflare) ได้จริง
+- **ผลการวัดจริง:** Next.js `16.4.6` (Turbopack, `output: "standalone"`) + `@opennextjs/cloudflare 1.20.19` + `wrangler 4.170.0` สร้าง Worker Bundle ขนาด **5.02 MiB uncompressed / 1059.11 KiB gzip** (ต่ำกว่าเพดาน 64 MiB ของ Workers Free มาก), `npm audit --omit=dev` = **0 ช่องโหว่**, และเชื่อมต่อ Local Cloudflare D1 (Miniflare) ได้จริง
 - **ข้อค้นพบเชิงปฏิบัติการ:** OpenNext แจ้งเตือนว่าไม่รองรับ Windows เต็มรูปแบบสำหรับ Production Build → แนะนำให้ใช้ **GitHub Actions Linux Runner (ฟรี 2,000 นาที/เดือน)** สำหรับ Production Build ในเฟสถัดไป และตั้ง `USE_LOCAL_SQLITE=true` สำหรับการพัฒนาในเครื่อง Windows (`node:sqlite` + แปลงเป็น plain object เพื่อรองรับ React Server Components)
 
 ### ADR-008: แนวทางออกแบบ SOWESS BKK (Minimal Luxury Streetwear + Vintage/Retro/Underground)
@@ -58,6 +58,10 @@
 ### ADR-009: แนวทางการใช้โลโก้ Distressed `SOWESS` บน Header
 - **สถานะ:** **Awaiting Official Primary Logo File from Owner (2026-12-02)**
 - **รายละเอียด:** เจ้าของแบรนด์จะจัดส่งไฟล์ Official Primary Logo ของแบรนด์เอง เมื่อได้รับไฟล์จริงแล้วจะปรับวางบน Header (พื้นดำ/พื้นขาว) ให้เหมาะสมตามคู่มือใน `docs/design/BRAND_GUIDELINES.md` โดยไม่สร้างหรือดัดแปลงโลโก้เอง
+
+### ADR-010: กฎการแก้ไขย้อนหลังและ Git Checkpoint (Phase Revision & Change Management)
+- **สถานะ:** **Accepted by Owner (2026-12-02)**
+- **การตัดสินใจ:** เจ้าของแบรนด์สามารถย้อนกลับไปแก้ไขงานในเฟสที่ผ่านการอนุมัติแล้วได้ทุกเมื่อ โดยก่อนเปลี่ยนแปลงที่มีความเสี่ยงต้องตรวจสถานะปัจจุบัน วิเคราะห์ผลกระทบ เสนอแผนและรายการไฟล์ที่กระทบ สร้าง Local Git Checkpoint (หรือสำรองข้อมูล) และรอเจ้าของอนุมัติแผนก่อนลงมือแก้ไขทุกครั้ง
 
 ---
 

@@ -39,14 +39,15 @@
 
 ---
 
-## 3. บันทึกผลการทดสอบจริง — Phase 2 & OpenNext Spike (2026-12-02)
+## 3. บันทึกผลการทดสอบจริง — Phase 2 Hardened & OpenNext Spike (2026-12-02)
 
 | # | ชุดการทดสอบ | ผลลัพธ์จริง | สถานะ |
 | :-: | :--- | :--- | :---: |
-| 1 | **TypeScript Typecheck (`npm run typecheck`)** | `tsc --noEmit` ผ่าน 0 errors | **PASS** |
-| 2 | **Vitest Unit & Integration (`npm test`)** | `tests/phase2.test.ts` ผ่าน **5/5** (satang arithmetic, TH/EN i18n, pre-order ETA validation, PBKDF2 + one-time owner setup + server-side RBAC, synthetic seed + SKU search + soft-archive + audit logs + RSC plain-object prototype check) | **PASS** |
-| 3 | **Local DB Migration & Synthetic Seed** | `db:migrate:local` และ `db:seed:synthetic` สร้างตารางและข้อมูลจำลอง 6 รายการใน `.local-data/sowess-dev.sqlite` | **PASS** |
-| 4 | **Next.js Standalone Build (`npm run build`)** | Next.js `15.5.29` compile ผ่านใน `2.8s`, First Load JS `103–114 kB` ครบทั้ง 13 routes | **PASS** |
-| 5 | **OpenNext Cloudflare Build + Wrangler Dry-Run** | `@opennextjs/cloudflare 1.20.19` + `wrangler 4.170.0` สร้าง `.open-next/worker.js` สำเร็จ; **`Total Upload: 4591.84 KiB (4.48 MiB uncompressed) / gzip: 913.31 KiB`** (ต่ำกว่าเพดาน 64 MiB ของ Workers Free มาก) — พบคำเตือน OpenNext แนะนำ Linux/WSL สำหรับ Production CI (รองรับบน GitHub Actions Linux ฟรี) | **PASS** |
-| 6 | **Live HTTP Smoke Tests (Local SQLite)** | ทุกเส้นทางหน้าร้าน 7 หน้า (`/th`, `/en`, `/th/shop`, `/en/shop?availability=pre_order`, `/th/products/sample-washed-heavyweight-tee`, `/en/products/sample-distressed-zip-hoodie-preorder`, `/th/policies/privacy`) คืน `200 OK` ครบทุกหน้าพร้อมสโลแกนทางการ; `/admin` คืน `307 -> /admin/setup` (พบและแก้บั๊ก `node:sqlite` null-prototype object บนหน้า PDP เรียบร้อย) | **PASS** |
-| 7 | **Live Cloudflare D1 / Miniflare SSR Check** | ทดสอบโหมด `USE_LOCAL_SQLITE=false` เชื่อมต่อ Local D1 binding (`cloudflare-internal:d1-api`) สำเร็จ — Auto-migration ทำงานถูกต้อง `/th` คืน `200`, `/admin` คืน `307 -> /admin/setup` | **PASS** |
+| 1 | **Production Dependency Security (`npm audit --omit=dev`)** | **`found 0 vulnerabilities`** หลังอัปเกรดเป็น `next@16.4.6`, `zod@4.6.7`, `vitest@5.1.2` (คงเหลือเฉพาะ dev/CLI warnings ของ `wrangler`/`@opennextjs/cloudflare` ที่ไม่ถูกส่งขึ้น Production) | **PASS** |
+| 2 | **TypeScript Typecheck (`npm run typecheck`)** | `tsc --noEmit` ผ่าน 0 errors | **PASS** |
+| 3 | **Vitest Unit & Integration (`npm test`)** | `vitest 5.1.2` (`tests/phase2.test.ts`) ผ่าน **5/5** (satang arithmetic, TH/EN i18n, pre-order ETA validation, PBKDF2 + setup lock + RBAC, synthetic seed + SKU search + soft-archive + audit logs + RSC plain-object check) | **PASS** |
+| 4 | **Local DB Migration & Synthetic Seed** | `db:migrate:local` และ `db:seed:synthetic` สร้างตารางและข้อมูลจำลอง 6 รายการ (`is_synthetic=1`) ใน `.local-data/sowess-dev.sqlite` | **PASS** |
+| 5 | **Next.js Standalone Build (`npm run build`)** | Next.js `16.4.6` (Turbopack) compile ผ่านใน `5.6s` ครบทั้ง 13 routes | **PASS** |
+| 6 | **OpenNext Cloudflare Build + Wrangler Dry-Run** | `@opennextjs/cloudflare 1.20.19` + `wrangler 4.170.0` สร้าง `.open-next/worker.js` สำเร็จ; **`Total Upload: 5137.91 KiB (5.02 MiB uncompressed) / gzip: 1059.11 KiB`** (ต่ำกว่าเพดาน 64 MiB ของ Workers Free มาก) | **PASS** |
+| 7 | **Live HTTP Smoke Tests (Local SQLite on Next 16.4.6)** | ทุกเส้นทางหน้าร้าน 7 หน้า (`/th`, `/en`, `/th/shop`, `/en/shop?availability=pre_order`, `/th/products/sample-washed-heavyweight-tee`, `/en/products/sample-distressed-zip-hoodie-preorder`, `/th/policies/privacy`) คืน **`200 OK`** พร้อมสโลแกนทางการ; `/admin` คืน **`307 -> /admin/setup`** | **PASS** |
+| 8 | **Live Cloudflare D1 / Miniflare SSR Check** | โหมด D1 (`USE_LOCAL_SQLITE=false`) เชื่อมต่อ Local D1 binding (`cloudflare-internal:d1-api`) สำเร็จ — Auto-migration ทำงานถูกต้อง `/th` คืน `200`, `/admin` คืน `307 -> /admin/setup` | **PASS** |
