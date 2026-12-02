@@ -1,0 +1,343 @@
+import React from "react";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { CopyTextButton } from "@/components/CopyTextButton";
+import { PaymentSlipUploadForm } from "@/components/PaymentSlipUploadForm";
+import { getCurrentCustomer } from "@/lib/auth/customer-auth";
+import { getCustomerOrderByRef } from "@/lib/db/customers";
+import { getPaymentInstructionsConfig } from "@/lib/db/payments";
+import { BRAND_SLOGAN, getDictionary, isLocale } from "@/lib/i18n";
+import { formatThb } from "@/lib/money";
+
+export const dynamic = "force-dynamic";
+
+export default async function CustomerOrderDetailPage({
+  params,
+}: {
+  params: Promise<{ locale: string; ref: string }>;
+}) {
+  const { locale, ref } = await params;
+  if (!isLocale(locale)) notFound();
+
+  const customer = await getCurrentCustomer();
+  if (!customer) {
+    redirect(
+      `/${locale}/account/login?next=${encodeURIComponent(`/${locale}/account/orders/${ref}`)}`
+    );
+  }
+
+  const [detail, paymentConfig] = await Promise.all([
+    getCustomerOrderByRef(customer.id, ref),
+    getPaymentInstructionsConfig(),
+  ]);
+
+  const dict = getDictionary(locale);
+  const isTh = locale === "th";
+
+  if (!detail) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-20 text-center">
+        <p className="font-mono-archival text-[11px] tracking-[0.14em] uppercase text-[#8F2D2D]">
+          404 / ACCESS DENIED
+        </p>
+        <h1 className="mt-3 font-display text-2xl font-semibold uppercase">
+          {dict.order.notFoundTitle}
+        </h1>
+        <p className="mt-3 text-sm text-[#595959]">
+          {isTh
+            ? "ไม่พบคำสั่งซื้อนี้ในบัญชีสมาชิกของคุณ"
+            : "This order was not found under your member account."}
+        </p>
+        <Link
+          href={`/${locale}/account/orders`}
+          className="mt-8 inline-flex h-11 items-center bg-[#0A0A0A] px-6 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#FAFAFA]"
+        >
+          {dict.account.backToOrders}
+        </Link>
+      </div>
+    );
+  }
+
+  const { order, items, submissions, shipments } = detail;
+  const isExpiredCancelled =
+    order.fulfilment_status === "cancelled" && order.payment_status === "awaiting_payment";
+  const canSubmitSlip =
+    order.fulfilment_status !== "cancelled" &&
+    order.payment_status !== "paid" &&
+    order.payment_status !== "refunded";
+
+  return (
+    <div className="mx-auto max-w-[1100px] px-4 py-10 sm:px-8 sm:py-14">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E1DD] pb-6">
+        <div>
+          <p className="font-mono-archival text-[11px] tracking-[0.14em] uppercase text-[#595959]">
+            {dict.order.orderRefLabel}: {order.order_ref}
+          </p>
+          <h1 className="mt-2 font-display text-2xl sm:text-3xl font-semibold uppercase tracking-[0.02em]">
+            {dict.order.confirmedTitle}
+          </h1>
+        </div>
+        <Link
+          href={`/${locale}/account/orders`}
+          className="font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#595959] hover:text-[#111111]"
+        >
+          &larr; {dict.account.backToOrders}
+        </Link>
+      </div>
+
+      {isExpiredCancelled && (
+        <div
+          role="alert"
+          className="mt-6 border border-[#8F2D2D] bg-[#F9F2F2] p-4 text-xs leading-relaxed text-[#8F2D2D]"
+        >
+          {dict.order.expiredBanner}
+        </div>
+      )}
+
+      {/* Separate Payment & Fulfilment Status */}
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="border border-[#E2E1DD] bg-[#F7F6F3] p-5">
+          <p className="font-mono-archival text-[10px] tracking-[0.14em] uppercase text-[#595959]">
+            {dict.order.paymentStatusLabel}
+          </p>
+          <p
+            className={`mt-2 font-display text-lg font-semibold uppercase ${
+              order.payment_status === "paid"
+                ? "text-[#244D36]"
+                : order.payment_status === "rejected"
+                  ? "text-[#8F2D2D]"
+                  : "text-[#111111]"
+            }`}
+          >
+            {dict.order.paymentStatuses[order.payment_status] ?? order.payment_status}
+          </p>
+          {order.reservation_expires_at && order.payment_status === "awaiting_payment" && (
+            <p className="mt-2 font-mono-archival text-[11px] text-[#595959]">
+              {dict.order.reservationUntilLabel}: {order.reservation_expires_at}
+            </p>
+          )}
+        </div>
+
+        <div className="border border-[#E2E1DD] bg-[#F7F6F3] p-5">
+          <p className="font-mono-archival text-[10px] tracking-[0.14em] uppercase text-[#595959]">
+            {dict.order.fulfilmentStatusLabel}
+          </p>
+          <p className="mt-2 font-display text-lg font-semibold uppercase">
+            {dict.order.fulfilmentStatuses[order.fulfilment_status] ?? order.fulfilment_status}
+          </p>
+          {order.is_mixed_cart === 1 && (
+            <p className="mt-2 text-xs text-[#595959]">{dict.cart.mixedNoticeBody}</p>
+          )}
+        </div>
+      </div>
+
+      {/* Carrier & Tracking */}
+      {shipments.length > 0 && (
+        <div className="mt-6 border border-[#111111] bg-white p-6 space-y-3">
+          <h2 className="font-mono-archival text-xs font-semibold tracking-[0.12em] uppercase">
+            {isTh ? "ข้อมูลการจัดส่งและเลขพัสดุ" : "SHIPPING & TRACKING"}
+          </h2>
+          <div className="divide-y divide-[#E2E1DD]">
+            {shipments.map((s) => (
+              <div
+                key={s.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+              >
+                <div className="text-xs space-y-0.5">
+                  <p className="font-medium text-sm text-[#111111]">{s.carrier_name}</p>
+                  <p className="font-mono-archival text-xs text-[#111111]">{s.tracking_number}</p>
+                  {s.notes && <p className="text-[#595959]">{s.notes}</p>}
+                </div>
+                <CopyTextButton
+                  value={s.tracking_number}
+                  label={isTh ? "คัดลอกเลขพัสดุ" : "COPY TRACKING"}
+                  copiedLabel={dict.order.copied}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Payment Instructions + Authenticated Member Slip Upload */}
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-6 border border-[#E2E1DD] bg-white p-6 space-y-4">
+          <h2 className="font-mono-archival text-xs font-semibold tracking-[0.12em] uppercase border-b border-[#E2E1DD] pb-3">
+            {dict.order.paymentNextStepHeading}
+          </h2>
+          {paymentConfig.enabled ? (
+            <div className="space-y-4 text-xs">
+              {paymentConfig.qrStorageKey && (
+                <div className="border border-[#E2E1DD] bg-[#F7F6F3] p-4 flex justify-center">
+                  <img
+                    src="/api/payment-qr"
+                    alt="SOWESS BKK Payment QR"
+                    className="max-h-64 w-auto object-contain"
+                  />
+                </div>
+              )}
+              <div className="space-y-2 border border-[#E2E1DD] bg-[#F7F6F3] p-4">
+                {paymentConfig.bankName && (
+                  <p>
+                    <span className="text-[#595959]">{isTh ? "ธนาคาร: " : "Bank: "}</span>
+                    <strong className="text-[#111111]">{paymentConfig.bankName}</strong>
+                  </p>
+                )}
+                {paymentConfig.accountName && (
+                  <p>
+                    <span className="text-[#595959]">{isTh ? "ชื่อบัญชี: " : "Account Name: "}</span>
+                    <strong className="text-[#111111]">{paymentConfig.accountName}</strong>
+                  </p>
+                )}
+                {paymentConfig.accountNumber && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p>
+                      <span className="text-[#595959]">{isTh ? "เลขบัญชี: " : "Account No.: "}</span>
+                      <strong className="font-mono-archival text-sm text-[#111111]">
+                        {paymentConfig.accountNumber}
+                      </strong>
+                    </p>
+                    <CopyTextButton
+                      value={paymentConfig.accountNumber}
+                      label={isTh ? "คัดลอกเลขบัญชี" : "COPY"}
+                      copiedLabel={dict.order.copied}
+                    />
+                  </div>
+                )}
+                <p className="border-t border-[#E2E1DD] pt-2 text-sm">
+                  <span className="text-[#595959]">{isTh ? "ยอดโอนสุทธิ: " : "Exact Amount: "}</span>
+                  <strong className="tabular-price text-[#111111]">
+                    {formatThb(order.grand_total_satang)}
+                  </strong>
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="border border-[#111111] bg-[#F7F6F3] p-4 text-xs leading-relaxed text-[#111111]">
+              {isTh
+                ? "ข้อมูลบัญชีธนาคารและ PromptPay QR จริงของ SOWESS BKK ยังไม่ได้เปิดแสดงผลจนกว่าเจ้าของร้านจะอนุมัติเปิดรับชำระเงินจริง"
+                : "Official SOWESS BKK bank details and PromptPay QR remain disabled for staging safety until Go-Live."}
+            </div>
+          )}
+        </div>
+
+        <div className="lg:col-span-6 border border-[#E2E1DD] bg-white p-6 space-y-5">
+          <h2 className="font-mono-archival text-xs font-semibold tracking-[0.12em] uppercase border-b border-[#E2E1DD] pb-3">
+            {isTh ? "อัปโหลดหลักฐานการโอนเงิน (ส่วนตัว)" : "UPLOAD PAYMENT EVIDENCE (PRIVATE)"}
+          </h2>
+
+          {canSubmitSlip ? (
+            <PaymentSlipUploadForm orderRef={order.order_ref} locale={locale} />
+          ) : (
+            <p className="text-xs text-[#595959]">
+              {order.payment_status === "paid"
+                ? isTh
+                  ? "คำสั่งซื้อนี้ได้รับการยืนยันการชำระเงินเรียบร้อยแล้ว"
+                  : "Payment for this order has been verified and marked Paid."
+                : isTh
+                  ? "คำสั่งซื้อนี้ไม่สามารถส่งสลิปเพิ่มเติมได้"
+                  : "This order is closed for further payment slip uploads."}
+            </p>
+          )}
+
+          {submissions.length > 0 && (
+            <div className="space-y-3 border-t border-[#E2E1DD] pt-4">
+              <p className="font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#595959]">
+                {isTh ? "ประวัติการส่งสลิป" : "SUBMITTED SLIPS"} ({submissions.length})
+              </p>
+              {submissions.map((sub) => (
+                <div
+                  key={sub.id}
+                  className="flex items-center gap-3 border border-[#E2E1DD] bg-[#F7F6F3] p-3 text-xs"
+                >
+                  <img
+                    src={`/api/slips/${encodeURIComponent(sub.id)}`}
+                    alt="Uploaded slip thumbnail"
+                    className="h-14 w-14 shrink-0 border border-[#E2E1DD] object-cover bg-white"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-mono-archival text-[10px] uppercase font-semibold">
+                      {sub.review_status}
+                    </p>
+                    <p className="font-mono-archival text-[10px] text-[#595959] truncate">
+                      {sub.created_at}
+                    </p>
+                    {sub.review_note && (
+                      <p className="mt-1 text-[11px] text-[#111111]">{sub.review_note}</p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Immutable Items Snapshot + Shipping Details */}
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
+        <div className="lg:col-span-7 border border-[#E2E1DD] bg-white p-6">
+          <h2 className="font-mono-archival text-xs font-semibold tracking-[0.12em] uppercase border-b border-[#E2E1DD] pb-3">
+            {dict.order.itemsHeading}
+          </h2>
+          <div className="divide-y divide-[#E2E1DD]">
+            {items.map((item) => (
+              <div key={item.id} className="flex justify-between gap-4 py-4 text-xs">
+                <div>
+                  <p className="font-medium text-sm text-[#111111]">
+                    {isTh ? item.product_title_th : item.product_title_en}
+                  </p>
+                  <p className="mt-0.5 text-[#595959]">
+                    {isTh ? item.variant_label_th : item.variant_label_en} •{" "}
+                    <span className="font-mono-archival">{item.sku}</span> × {item.quantity}
+                  </p>
+                </div>
+                <p className="tabular-price text-sm font-medium shrink-0">
+                  {formatThb(item.line_total_satang)}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-4 space-y-2 border-t border-[#E2E1DD] pt-4 text-sm">
+            <div className="flex justify-between text-[#595959]">
+              <span>{dict.cart.subtotal}</span>
+              <span className="tabular-price">{formatThb(order.subtotal_satang)}</span>
+            </div>
+            <div className="flex justify-between text-[#595959]">
+              <span>{dict.cart.shipping}</span>
+              <span className="tabular-price">{formatThb(order.shipping_satang)}</span>
+            </div>
+            <div className="flex justify-between border-t border-[#E2E1DD] pt-2 text-base font-semibold">
+              <span>{dict.cart.grandTotal}</span>
+              <span className="tabular-price">{formatThb(order.grand_total_satang)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 border border-[#E2E1DD] bg-[#F7F6F3] p-6 space-y-3 text-xs">
+          <h2 className="font-mono-archival text-xs font-semibold tracking-[0.12em] uppercase border-b border-[#E2E1DD] pb-3">
+            {dict.order.shippingToHeading}
+          </h2>
+          <p className="text-sm font-medium text-[#111111]">{order.customer_name}</p>
+          <p className="text-[#595959]">{order.customer_phone}</p>
+          {order.customer_email && <p className="text-[#595959]">{order.customer_email}</p>}
+          <p className="leading-relaxed text-[#111111]">
+            {order.shipping_address_line}
+            <br />
+            {order.subdistrict}, {order.district}
+            <br />
+            {order.province} {order.postal_code}
+          </p>
+          {order.delivery_note && (
+            <p className="pt-2 text-[#595959]">Delivery note: {order.delivery_note}</p>
+          )}
+          {order.order_note && <p className="text-[#595959]">Order note: {order.order_note}</p>}
+
+          <p className="pt-6 border-t border-[#E2E1DD] font-mono-archival text-[10px] tracking-[0.12em] text-[#595959]">
+            SOWESS BKK — &ldquo;{BRAND_SLOGAN}&rdquo;
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

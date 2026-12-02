@@ -38,9 +38,14 @@ export async function AdminShell({ children }: { children: React.ReactNode }) {
                   </Link>
                 )}
                 {admin.permissions.includes("admins:manage") && (
-                  <Link href="/admin/users" className="text-[#FAFAFA]/85 hover:text-white">
-                    Users
-                  </Link>
+                  <>
+                    <Link href="/admin/users" className="text-[#FAFAFA]/85 hover:text-white">
+                      Users
+                    </Link>
+                    <Link href="/admin/customers" className="text-[#FAFAFA]/85 hover:text-white">
+                      Customers
+                    </Link>
+                  </>
                 )}
                 <Link href="/th" className="text-[#A3A3A3] hover:text-white">
                   View Storefront

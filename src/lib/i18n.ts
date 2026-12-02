@@ -26,6 +26,8 @@ export interface Dictionary {
     about: string;
     search: string;
     bag: string;
+    account: string;
+    signIn: string;
     admin: string;
     menu: string;
     close: string;
@@ -178,6 +180,64 @@ export interface Dictionary {
     paymentStatuses: Record<string, string>;
     fulfilmentStatuses: Record<string, string>;
   };
+  account: {
+    title: string;
+    loginTitle: string;
+    loginSubtitle: string;
+    registerTitle: string;
+    registerSubtitle: string;
+    resetTitle: string;
+    resetSubtitle: string;
+    email: string;
+    fullName: string;
+    phoneOptional: string;
+    password: string;
+    confirmPassword: string;
+    currentPassword: string;
+    newPassword: string;
+    passwordHint: string;
+    acceptPdpa: string;
+    signInBtn: string;
+    registerBtn: string;
+    signOutBtn: string;
+    noAccountPrompt: string;
+    createAccountLink: string;
+    haveAccountPrompt: string;
+    signInLink: string;
+    guestContinue: string;
+    forgotPasswordTitle: string;
+    forgotPasswordBody: string;
+    resetSubmitBtn: string;
+    profileTab: string;
+    addressesTab: string;
+    ordersTab: string;
+    securityTab: string;
+    saveProfileBtn: string;
+    savedAddressesHeading: string;
+    noAddresses: string;
+    addAddressHeading: string;
+    addressLabel: string;
+    recipientName: string;
+    setDefault: string;
+    defaultBadge: string;
+    deleteBtn: string;
+    addAddressBtn: string;
+    changePasswordHeading: string;
+    changePasswordBtn: string;
+    deleteAccountHeading: string;
+    deleteAccountWarning: string;
+    deleteAccountPhrase: string;
+    deleteAccountBtn: string;
+    ordersHeading: string;
+    noOrders: string;
+    viewOrderDetail: string;
+    backToAccount: string;
+    backToOrders: string;
+    checkoutSignedInBanner: (email: string) => string;
+    checkoutGuestBanner: string;
+    checkoutSignInOptional: string;
+    checkoutUseSavedAddress: string;
+  };
 }
 
 const EN: Dictionary = {
@@ -189,6 +249,8 @@ const EN: Dictionary = {
     about: "ABOUT",
     search: "SEARCH",
     bag: "BAG",
+    account: "ACCOUNT",
+    signIn: "SIGN IN",
     admin: "ADMIN",
     menu: "MENU",
     close: "CLOSE",
@@ -302,7 +364,7 @@ const EN: Dictionary = {
     trackOrder: "TRACK ORDER",
   },
   checkout: {
-    title: "GUEST CHECKOUT",
+    title: "CHECKOUT",
     backToBag: "BACK TO BAG",
     contactHeading: "1. CONTACT INFORMATION",
     addressHeading: "2. SHIPPING ADDRESS (THAILAND)",
@@ -320,13 +382,14 @@ const EN: Dictionary = {
     orderNote: "Order Note (Optional)",
     paymentMethodTitle: "Manual Bank Transfer / PromptPay QR",
     paymentMethodDesc:
-      "Your order enters Awaiting Payment with stock reserved for 2 hours. Owner bank details, QR code, and private slip verification activate in Phase 4.",
+      "Your order enters Awaiting Payment with stock reserved for 2 hours. Upload your payment slip privately on the order page for manual admin verification.",
     acceptPolicies:
       "I acknowledge the 2-hour stock reservation rule, mixed-cart ship-together policy, pre-order terms, and privacy notice.",
     confirmOrder: "CONFIRM ORDER",
     submitting: "CONFIRMING ORDER...",
     serverTotalsNote: "Prices, stock, and totals are strictly recalculated on the server.",
-    stagingNotice: "PHASE 3 TEST MODE — Synthetic test orders only. Real payment details remain disabled until Phase 4 approval.",
+    stagingNotice:
+      "LOCAL STAGING PREVIEW — Synthetic sample catalogue & test orders only. Real bank details remain disabled until official Go-Live.",
   },
   order: {
     confirmedTitle: "ORDER SUMMARY",
@@ -370,6 +433,67 @@ const EN: Dictionary = {
       cancelled: "Cancelled",
     },
   },
+  account: {
+    title: "MY ACCOUNT",
+    loginTitle: "SIGN IN",
+    loginSubtitle: "Access your order history, saved shipping addresses, and account settings.",
+    registerTitle: "CREATE ACCOUNT",
+    registerSubtitle: "Optional membership — save Thai shipping addresses and track all your orders in one place.",
+    resetTitle: "RESET PASSWORD",
+    resetSubtitle: "Set a new password using your single-use 15-minute reset link.",
+    email: "Email Address *",
+    fullName: "Full Name *",
+    phoneOptional: "Phone Number (Optional)",
+    password: "Password *",
+    confirmPassword: "Confirm Password *",
+    currentPassword: "Current Password *",
+    newPassword: "New Password *",
+    passwordHint: "At least 12 characters with uppercase, lowercase, and a number.",
+    acceptPdpa: "I have read and accept the SOWESS BKK Privacy Policy (PDPA).",
+    signInBtn: "SIGN IN",
+    registerBtn: "CREATE ACCOUNT",
+    signOutBtn: "SIGN OUT",
+    noAccountPrompt: "New to SOWESS BKK?",
+    createAccountLink: "Create an account",
+    haveAccountPrompt: "Already have an account?",
+    signInLink: "Sign in",
+    guestContinue: "Or continue shopping & checkout as Guest without an account",
+    forgotPasswordTitle: "Forgot your password?",
+    forgotPasswordBody:
+      "Message SOWESS BKK directly on official Instagram @sowess.bkk with your registered email. Our owner admin will verify your identity and issue a 15-minute single-use password reset link.",
+    resetSubmitBtn: "UPDATE PASSWORD",
+    profileTab: "PROFILE",
+    addressesTab: "SHIPPING ADDRESSES",
+    ordersTab: "ORDER HISTORY",
+    securityTab: "SECURITY & PDPA",
+    saveProfileBtn: "SAVE PROFILE",
+    savedAddressesHeading: "SAVED THAILAND SHIPPING ADDRESSES",
+    noAddresses: "No saved shipping addresses yet. Add one to pre-fill checkout automatically.",
+    addAddressHeading: "ADD NEW ADDRESS",
+    addressLabel: "Label (e.g. Home, Office) *",
+    recipientName: "Recipient Name *",
+    setDefault: "Set as default",
+    defaultBadge: "DEFAULT",
+    deleteBtn: "Delete",
+    addAddressBtn: "SAVE ADDRESS",
+    changePasswordHeading: "CHANGE PASSWORD",
+    changePasswordBtn: "UPDATE PASSWORD",
+    deleteAccountHeading: "DELETE ACCOUNT (PDPA ERASURE)",
+    deleteAccountWarning:
+      "Permanently removes your saved addresses and active sessions, unlinks past orders, and anonymizes your account. This cannot be undone.",
+    deleteAccountPhrase: "Type DELETE to confirm *",
+    deleteAccountBtn: "PERMANENTLY DELETE ACCOUNT",
+    ordersHeading: "MY ORDERS",
+    noOrders: "You have not placed any orders while signed in yet.",
+    viewOrderDetail: "VIEW ORDER",
+    backToAccount: "BACK TO MY ACCOUNT",
+    backToOrders: "BACK TO ORDER HISTORY",
+    checkoutSignedInBanner: (email) =>
+      `Signed in as ${email} — this order will be saved to your My Account order history.`,
+    checkoutGuestBanner: "Checking out as Guest — no account required.",
+    checkoutSignInOptional: "Sign in (optional)",
+    checkoutUseSavedAddress: "Select saved address",
+  },
 };
 
 const TH: Dictionary = {
@@ -381,6 +505,8 @@ const TH: Dictionary = {
     about: "เกี่ยวกับเรา",
     search: "ค้นหา",
     bag: "ตะกร้า",
+    account: "บัญชีของฉัน",
+    signIn: "เข้าสู่ระบบ",
     admin: "แอดมิน",
     menu: "เมนู",
     close: "ปิด",
@@ -494,7 +620,7 @@ const TH: Dictionary = {
     trackOrder: "ติดตามออเดอร์",
   },
   checkout: {
-    title: "สั่งซื้อสินค้า (Guest Checkout)",
+    title: "สั่งซื้อสินค้า",
     backToBag: "กลับไปที่ตะกร้า",
     contactHeading: "1. ข้อมูลติดต่อ",
     addressHeading: "2. ที่อยู่จัดส่ง (ประเทศไทย)",
@@ -512,13 +638,14 @@ const TH: Dictionary = {
     orderNote: "หมายเหตุคำสั่งซื้อ (ไม่บังคับ)",
     paymentMethodTitle: "โอนเงินผ่านธนาคาร / PromptPay QR (ตรวจสลิปโดยแอดมิน)",
     paymentMethodDesc:
-      "ออเดอร์จะเข้าสู่สถานะรอชำระเงินพร้อมจองสต็อกให้ 2 ชั่วโมง ข้อมูลบัญชี/QR จริงของร้านและการอัปโหลดสลิปส่วนตัวจะเปิดใช้งานใน Phase 4",
+      "ออเดอร์จะเข้าสู่สถานะรอชำระเงินพร้อมจองสต็อกให้ 2 ชั่วโมง คุณสามารถอัปโหลดสลิปส่วนตัวได้ที่หน้าคำสั่งซื้อเพื่อให้แอดมินตรวจสอบยอดจริง",
     acceptPolicies:
       "รับทราบเงื่อนไขการจองสต็อก 2 ชั่วโมง กติกาตะกร้าผสมส่งพร้อมกัน เงื่อนไขพรีออเดอร์ และประกาศความเป็นส่วนตัว (PDPA)",
     confirmOrder: "ยืนยันคำสั่งซื้อ",
     submitting: "กำลังสร้างคำสั่งซื้อ...",
     serverTotalsNote: "ราคา สต็อก และยอดสุทธิถูกตรวจสอบและคำนวณใหม่ฝั่งเซิร์ฟเวอร์ทุกครั้ง",
-    stagingNotice: "โหมดทดสอบ Phase 3 — สำหรับทดสอบคำสั่งซื้อจำลองเท่านั้น ยังไม่เปิดใช้บัญชีรับเงินจริงจนกว่าจะอนุมัติ Phase 4",
+    stagingNotice:
+      "โหมดพรีวิว Staging (Local) — แสดงข้อมูลสินค้าจำลองและคำสั่งซื้อทดสอบเท่านั้น ยังไม่เปิดแสดงบัญชีรับเงินจริงจนกว่าจะอนุมัติ Go-Live",
   },
   order: {
     confirmedTitle: "รายละเอียดคำสั่งซื้อ",
@@ -560,6 +687,67 @@ const TH: Dictionary = {
       completed: "สำเร็จ",
       cancelled: "ยกเลิกแล้ว",
     },
+  },
+  account: {
+    title: "บัญชีของฉัน",
+    loginTitle: "เข้าสู่ระบบสมาชิก",
+    loginSubtitle: "ดูประวัติการสั่งซื้อย้อนหลัง จัดการที่อยู่จัดส่ง และตั้งค่าบัญชีของคุณ",
+    registerTitle: "สมัครสมาชิก",
+    registerSubtitle: "ทางเลือกสำหรับลูกค้า — บันทึกที่อยู่จัดส่งในไทยและติดตามทุกคำสั่งซื้อได้ในที่เดียว",
+    resetTitle: "ตั้งรหัสผ่านใหม่",
+    resetSubtitle: "ตั้งรหัสผ่านใหม่ด้วยลิงก์รีเซ็ตแบบใช้ครั้งเดียว (อายุ 15 นาที)",
+    email: "อีเมล *",
+    fullName: "ชื่อ-นามสกุล *",
+    phoneOptional: "เบอร์โทรศัพท์ (ไม่บังคับ)",
+    password: "รหัสผ่าน *",
+    confirmPassword: "ยืนยันรหัสผ่าน *",
+    currentPassword: "รหัสผ่านปัจจุบัน *",
+    newPassword: "รหัสผ่านใหม่ *",
+    passwordHint: "อย่างน้อย 12 ตัวอักษร ประกอบด้วยตัวพิมพ์ใหญ่ ตัวพิมพ์เล็ก และตัวเลข",
+    acceptPdpa: "ฉันได้อ่านและยอมรับนโยบายความเป็นส่วนตัว (PDPA) ของ SOWESS BKK",
+    signInBtn: "เข้าสู่ระบบ",
+    registerBtn: "สมัครสมาชิก",
+    signOutBtn: "ออกจากระบบ",
+    noAccountPrompt: "ยังไม่มีบัญชีสมาชิก?",
+    createAccountLink: "สมัครสมาชิกใหม่",
+    haveAccountPrompt: "มีบัญชีสมาชิกอยู่แล้ว?",
+    signInLink: "เข้าสู่ระบบ",
+    guestContinue: "หรือเลือกซื้อและสั่งซื้อแบบ Guest Checkout โดยไม่ต้องสมัครสมาชิก",
+    forgotPasswordTitle: "ลืมรหัสผ่าน?",
+    forgotPasswordBody:
+      "ติดต่อ SOWESS BKK ทาง Instagram ทางการ @sowess.bkk พร้อมแจ้งอีเมลที่สมัครไว้ เจ้าของร้านจะยืนยันตัวตนและออกลิงก์รีเซ็ตรหัสผ่านแบบใช้ครั้งเดียว (หมดอายุใน 15 นาที) ให้คุณ",
+    resetSubmitBtn: "บันทึกรหัสผ่านใหม่",
+    profileTab: "ข้อมูลส่วนตัว",
+    addressesTab: "ที่อยู่จัดส่ง",
+    ordersTab: "ประวัติการสั่งซื้อ",
+    securityTab: "ความปลอดภัย & PDPA",
+    saveProfileBtn: "บันทึกข้อมูลส่วนตัว",
+    savedAddressesHeading: "ที่อยู่จัดส่งในประเทศไทยที่บันทึกไว้",
+    noAddresses: "ยังไม่มีที่อยู่จัดส่งที่บันทึกไว้ เพิ่มที่อยู่เพื่อกรอกอัตโนมัติในหน้า Checkout",
+    addAddressHeading: "เพิ่มที่อยู่ใหม่",
+    addressLabel: "ชื่อเรียกที่อยู่ (เช่น บ้าน, ที่ทำงาน) *",
+    recipientName: "ชื่อผู้รับ *",
+    setDefault: "ตั้งเป็นค่าเริ่มต้น",
+    defaultBadge: "ค่าเริ่มต้น",
+    deleteBtn: "ลบ",
+    addAddressBtn: "บันทึกที่อยู่",
+    changePasswordHeading: "เปลี่ยนรหัสผ่าน",
+    changePasswordBtn: "อัปเดตรหัสผ่าน",
+    deleteAccountHeading: "ลบบัญชีสมาชิก (สิทธิ PDPA)",
+    deleteAccountWarning:
+      "ลบที่อยู่จัดส่งและเซสชันทั้งหมด ตัดการเชื่อมโยงบัญชีจากออเดอร์เดิม และทำให้ข้อมูลบัญชีไม่สามารถระบุตัวตนได้ถาวร การดำเนินการนี้ไม่สามารถย้อนกลับได้",
+    deleteAccountPhrase: "พิมพ์คำว่า DELETE เพื่อยืนยัน *",
+    deleteAccountBtn: "ลบบัญชีถาวร",
+    ordersHeading: "ประวัติคำสั่งซื้อของฉัน",
+    noOrders: "ยังไม่มีคำสั่งซื้อที่สั่งขณะเข้าสู่ระบบ",
+    viewOrderDetail: "ดูรายละเอียด",
+    backToAccount: "กลับไปหน้าบัญชีของฉัน",
+    backToOrders: "กลับไปประวัติคำสั่งซื้อ",
+    checkoutSignedInBanner: (email) =>
+      `กำลังสั่งซื้อในนามสมาชิก (${email}) — คำสั่งซื้อนี้จะถูกบันทึกในหน้าบัญชีของฉันโดยอัตโนมัติ`,
+    checkoutGuestBanner: "กำลังสั่งซื้อแบบ Guest — ไม่จำเป็นต้องสมัครสมาชิก",
+    checkoutSignInOptional: "เข้าสู่ระบบ (ไม่บังคับ)",
+    checkoutUseSavedAddress: "เลือกที่อยู่ที่บันทึกไว้",
   },
 };
 

@@ -143,7 +143,7 @@ export default async function HomePage({
       </section>
 
       {/* 4. Dark Brand Manifesto / Slogan Statement Band */}
-      <section className="editorial-grain bg-[#141414] py-20 sm:py-28 text-center text-[#FAFAFA]">
+      <section className="editorial-grain bg-[#000000] py-20 sm:py-28 text-center text-[#FAFAFA]">
         <div className="relative z-10 mx-auto max-w-3xl px-4 sm:px-8">
           <p className="font-mono-archival text-[11px] tracking-[0.18em] uppercase text-[#A3A3A3]">
             {dict.home.statementLabel}

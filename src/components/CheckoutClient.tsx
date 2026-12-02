@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCart } from "@/components/CartContext";
 import { formatThb } from "@/lib/money";
 import { getDictionary, type Locale } from "@/lib/i18n";
+import type { CustomerAddressRow } from "@/lib/db/customers";
 
 function generateIdempotencyKey(): string {
   const arr = new Uint8Array(16);
@@ -13,10 +14,26 @@ function generateIdempotencyKey(): string {
   return `sw_${Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
-export function CheckoutClient({ locale }: { locale: Locale }) {
+interface CheckoutCustomerPrefill {
+  email: string;
+  fullName: string;
+  phone: string;
+}
+
+export function CheckoutClient({
+  locale,
+  signedInCustomer = null,
+  savedAddresses = [],
+}: {
+  locale: Locale;
+  signedInCustomer?: CheckoutCustomerPrefill | null;
+  savedAddresses?: CustomerAddressRow[];
+}) {
   const { items, quote, clearCart, refreshQuote } = useCart();
   const dict = getDictionary(locale);
   const router = useRouter();
+
+  const defaultAddr = savedAddresses.find((a) => a.is_default === 1) ?? savedAddresses[0] ?? null;
 
   // Stable idempotency key per checkout session prevents duplicate orders on double-click/retry
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => generateIdempotencyKey());
@@ -24,18 +41,31 @@ export function CheckoutClient({ locale }: { locale: Locale }) {
   const [error, setError] = useState<string | null>(null);
 
   const [form, setForm] = useState({
-    customer_name: "",
-    customer_phone: "",
-    customer_email: "",
-    shipping_address_line: "",
-    subdistrict: "",
-    district: "",
-    province: "",
-    postal_code: "",
+    customer_name: defaultAddr?.recipient_name ?? signedInCustomer?.fullName ?? "",
+    customer_phone: defaultAddr?.phone ?? signedInCustomer?.phone ?? "",
+    customer_email: signedInCustomer?.email ?? "",
+    shipping_address_line: defaultAddr?.address_line ?? "",
+    subdistrict: defaultAddr?.subdistrict ?? "",
+    district: defaultAddr?.district ?? "",
+    province: defaultAddr?.province ?? "",
+    postal_code: defaultAddr?.postal_code ?? "",
     delivery_note: "",
     order_note: "",
     accepted_policies: false,
   });
+
+  function applySavedAddress(addr: CustomerAddressRow) {
+    setForm((f) => ({
+      ...f,
+      customer_name: addr.recipient_name,
+      customer_phone: addr.phone,
+      shipping_address_line: addr.address_line,
+      subdistrict: addr.subdistrict,
+      district: addr.district,
+      province: addr.province,
+      postal_code: addr.postal_code,
+    }));
+  }
 
   const canSubmit = useMemo(
     () => items.length > 0 && !quote?.hasUnavailable && !submitting,
@@ -74,9 +104,11 @@ export function CheckoutClient({ locale }: { locale: Locale }) {
       }
 
       clearCart();
-      const targetUrl = data.guestToken
-        ? `/${locale}/order/${data.orderRef}?token=${encodeURIComponent(data.guestToken)}`
-        : `/${locale}/track-order`;
+      const targetUrl = signedInCustomer && data.orderRef
+        ? `/${locale}/account/orders/${encodeURIComponent(data.orderRef)}`
+        : data.guestToken
+          ? `/${locale}/order/${data.orderRef}?token=${encodeURIComponent(data.guestToken)}`
+          : `/${locale}/track-order`;
       router.push(targetUrl);
     } catch {
       setError("Network error while submitting order. Retrying safely preserves idempotency.");
@@ -112,6 +144,44 @@ export function CheckoutClient({ locale }: { locale: Locale }) {
         >
           &larr; {dict.checkout.backToBag}
         </Link>
+      </div>
+
+      {/* Member / Guest Status Strip */}
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border border-[#E2E1DD] bg-[#F7F6F3] px-4 py-3 text-xs">
+        {signedInCustomer ? (
+          <>
+            <p className="text-[#111111]">
+              {dict.account.checkoutSignedInBanner(signedInCustomer.email)}
+            </p>
+            {savedAddresses.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono-archival text-[10px] uppercase text-[#595959]">
+                  {dict.account.checkoutUseSavedAddress}:
+                </span>
+                {savedAddresses.map((addr) => (
+                  <button
+                    key={addr.id}
+                    type="button"
+                    onClick={() => applySavedAddress(addr)}
+                    className="border border-[#111111] bg-white px-2.5 py-1 font-mono-archival text-[10px] uppercase text-[#111111] hover:bg-[#0A0A0A] hover:text-white transition-colors"
+                  >
+                    {addr.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="text-[#595959]">{dict.account.checkoutGuestBanner}</p>
+            <Link
+              href={`/${locale}/account/login?next=${encodeURIComponent(`/${locale}/checkout`)}`}
+              className="font-mono-archival text-[11px] uppercase tracking-[0.1em] text-[#111111] underline underline-offset-4 hover:text-[#595959]"
+            >
+              {dict.account.checkoutSignInOptional}
+            </Link>
+          </>
+        )}
       </div>
 
       {/* Zero texture on Checkout Form — maximum clarity */}

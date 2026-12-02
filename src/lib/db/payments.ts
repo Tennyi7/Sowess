@@ -6,6 +6,7 @@ import {
 } from "@/lib/auth/admin-auth";
 import {
   getGuestOrderByRefAndToken,
+  releaseExpiredReservations,
   type OrderItemRow,
   type OrderRow,
 } from "@/lib/db/orders";
@@ -167,7 +168,8 @@ export type SubmitSlipResult =
 export async function submitGuestPaymentSlip(
   input: {
     orderRef: string;
-    guestToken: string;
+    guestToken?: string | null;
+    customerId?: string | null;
     fileBytes: Uint8Array;
     declaredMime: string;
     transferredAtNote?: string;
@@ -178,7 +180,19 @@ export async function submitGuestPaymentSlip(
   const db = dbArg ?? (await getDb());
   const storage = storageArg ?? (await getPrivateStorage());
 
-  const order = await getGuestOrderByRefAndToken(input.orderRef, input.guestToken, db);
+  let order: OrderRow | null = null;
+  if (input.guestToken) {
+    order = await getGuestOrderByRefAndToken(input.orderRef, input.guestToken, db);
+  }
+  if (!order && input.customerId) {
+    await releaseExpiredReservations(db);
+    order =
+      (await db.get<OrderRow>(
+        "SELECT * FROM orders WHERE order_ref = ? AND customer_id = ?",
+        [input.orderRef.trim().toUpperCase(), input.customerId]
+      )) ?? null;
+  }
+
   if (!order) {
     return {
       ok: false,
@@ -243,7 +257,7 @@ export async function submitGuestPaymentSlip(
     await recordAuditLog(
       {
         actorType: "customer",
-        actorId: "guest",
+        actorId: input.customerId ?? "guest",
         action: "PAYMENT_SLIP_SUBMITTED",
         entityType: "order",
         entityId: order.id,
@@ -268,13 +282,15 @@ export async function submitGuestPaymentSlip(
 }
 
 /**
- * Private slip access control: accessible ONLY to an authorized Admin
- * OR the order's guest with valid `orderRef + guestToken`.
+ * Private slip access control: accessible ONLY to an authorized Admin,
+ * the order's guest with valid `orderRef + guestToken`,
+ * OR the authenticated customer who owns the order (`orders.customer_id = customerId`).
  */
 export async function getAuthorizedPaymentSlipObject(
   input: {
     submissionId: string;
     admin?: AdminPrincipal | null;
+    customerId?: string | null;
     guestOrderRef?: string | null;
     guestToken?: string | null;
   },
@@ -297,7 +313,17 @@ export async function getAuthorizedPaymentSlipObject(
       input.admin.permissions.includes("orders:read"))
   ) {
     authorized = true;
-  } else if (input.guestOrderRef && input.guestToken) {
+  } else if (input.customerId) {
+    const owned = await db.get<{ id: string }>(
+      "SELECT id FROM orders WHERE id = ? AND customer_id = ?",
+      [submission.order_id, input.customerId]
+    );
+    if (owned) {
+      authorized = true;
+    }
+  }
+
+  if (!authorized && input.guestOrderRef && input.guestToken) {
     const guestOrder = await getGuestOrderByRefAndToken(
       input.guestOrderRef,
       input.guestToken,

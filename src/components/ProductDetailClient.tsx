@@ -72,9 +72,10 @@ export function ProductDetailClient({ product, locale }: ProductDetailClientProp
   const preorderOpen = selectedVariant ? variantPreorderOpen(selectedVariant) : false;
   const isSoldOut = product.status === "sold_out" || (readyQty === 0 && !preorderOpen);
 
+  const validImages = product.images.filter((img) => Boolean(img.storage_key?.trim()));
   const images =
-    product.images.length > 0
-      ? product.images
+    validImages.length > 0
+      ? validImages
       : [
           {
             id: "fallback",
@@ -87,6 +88,7 @@ export function ProductDetailClient({ product, locale }: ProductDetailClientProp
             created_at: "",
           },
         ];
+  const currentImage = images[activeImageIdx] ?? images[0];
 
   function handleSelectColor(colorEn: string) {
     const matching = activeVariants.filter((v) => v.color_en === colorEn);
@@ -122,8 +124,8 @@ export function ProductDetailClient({ product, locale }: ProductDetailClientProp
           <div className="lg:hidden">
             <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#ECEBE8]">
               <img
-                src={images[activeImageIdx]?.storage_key}
-                alt={locale === "th" ? images[activeImageIdx]?.alt_th : images[activeImageIdx]?.alt_en}
+                src={currentImage.storage_key}
+                alt={locale === "th" ? currentImage.alt_th : currentImage.alt_en}
                 className="h-full w-full object-cover"
               />
               <span className="absolute bottom-3 right-3 bg-[#0A0A0A]/80 px-2.5 py-1 font-mono-archival text-[10px] tracking-[0.12em] text-white">

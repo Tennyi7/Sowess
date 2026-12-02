@@ -51,6 +51,14 @@ export function StoreFooter({ locale }: StoreFooterProps) {
               </li>
               <li>
                 <Link
+                  href={`/${locale}/account`}
+                  className="hover:text-white transition-colors"
+                >
+                  {dict.nav.account}
+                </Link>
+              </li>
+              <li>
+                <Link
                   href={`/${locale}/track-order`}
                   className="hover:text-white transition-colors"
                 >

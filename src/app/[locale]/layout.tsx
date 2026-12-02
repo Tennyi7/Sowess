@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { StoreHeader } from "@/components/StoreHeader";
 import { StoreFooter } from "@/components/StoreFooter";
 import { CartProvider } from "@/components/CartContext";
+import { getCurrentCustomer } from "@/lib/auth/customer-auth";
 import { getDictionary, isLocale } from "@/lib/i18n";
 
 export default async function LocaleLayout({
@@ -17,15 +18,16 @@ export default async function LocaleLayout({
     notFound();
   }
   const dict = getDictionary(locale);
+  const customer = await getCurrentCustomer();
 
   return (
     <CartProvider locale={locale}>
       <div lang={locale} className="flex min-h-screen flex-col bg-white text-[#111111]">
-        {/* Clearly label Phase 3 staging/synthetic preview banner */}
+        {/* Clearly label local staging/synthetic preview banner */}
         <div className="bg-[#0A0A0A] px-4 py-2 text-center font-mono-archival text-[10px] sm:text-[11px] tracking-[0.06em] text-[#FAFAFA]/85">
           {dict.checkout.stagingNotice}
         </div>
-        <StoreHeader locale={locale} />
+        <StoreHeader locale={locale} customerName={customer?.fullName ?? null} />
         <main className="flex-1">{children}</main>
         <StoreFooter locale={locale} />
       </div>

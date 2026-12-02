@@ -20,7 +20,7 @@ export function BrandLogo({ surface = "light", size = "header" }: BrandLogoProps
           width={844}
           height={360}
           className={`h-16 sm:h-24 w-auto object-contain ${
-            surface === "dark" ? "mix-blend-screen" : "bg-black px-4 py-2"
+            surface === "dark" ? "mix-blend-lighten" : "bg-black px-4 py-2"
           }`}
         />
         <span
@@ -42,7 +42,7 @@ export function BrandLogo({ surface = "light", size = "header" }: BrandLogoProps
           alt="SOWESS BKK"
           width={844}
           height={360}
-          className="h-10 sm:h-11 w-auto object-contain mix-blend-screen"
+          className="h-10 sm:h-11 w-auto object-contain mix-blend-lighten"
         />
         <span className="font-mono-archival text-[10px] tracking-[0.18em] uppercase text-[#A3A3A3]">
           BKK

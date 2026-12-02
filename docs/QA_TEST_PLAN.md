@@ -100,3 +100,17 @@
 | 3 | **Next.js 16.4.6 Build (`npm run build`)** | Turbopack compile ผ่านใน `1.92s` ครบทั้ง **30 routes** (รวม `/robots.txt`, `/sitemap.xml`) | **PASS** |
 | 4 | **OpenNext Cloudflare Build + Wrangler Dry-Run (Phase 6)** | สร้าง `.open-next/worker.js` สำเร็จ; **`Total Upload: 6566.07 KiB (6.41 MiB uncompressed) / gzip: 1346.34 KiB`**; ยืนยัน `.open-next/assets/brand/sowess-logo-official.jpg` อยู่ในชุดไฟล์ Static Assets (`41 files`) | **PASS** |
 | 5 | **Live HTTP Home Check (`/th`)** | คืน `200 OK` พร้อม `/brand/sowess-logo-official.jpg` และลิงก์ `https://www.instagram.com/sowess.bkk/` | **PASS** |
+
+---
+
+## 8. บันทึกผลการทดสอบจริง — Customer Membership Revision & Preview Polish (2026-12-02)
+
+| # | ชุดการทดสอบ | ผลลัพธ์จริง | สถานะ |
+| :-: | :--- | :--- | :---: |
+| 1 | **TypeScript (`npm run typecheck`)** | `tsc --noEmit` ผ่าน 0 errors | **PASS** |
+| 2 | **Vitest (`npm test` — ครบ 6 ไฟล์)** | ผ่านครบ **29/29** (`tests/customer-membership.test.ts` 6/6 + `phase6` 5/5 + `phase5` 4/4 + `phase4` 4/4 + `phase3` 5/5 + `phase2` 5/5): ตรวจสมัคร/ล็อกอิน PBKDF2-SHA256 (ไม่เก็บ plaintext), กันอีเมลซ้ำ, **Customer-to-Customer Isolation** (ข้ามลูกค้าแก้/ลบที่อยู่ไม่ได้, ดูออเดอร์ข้ามกันไม่ได้, อัปโหลด/อ่านสลิปข้ามกันไม่ได้), คง Guest Checkout (`customer_id = null`), เปลี่ยนรหัสผ่านเพิกถอน Session อื่น, **Option A ลิงก์รีเซ็ต 15 นาทีใช้ครั้งเดียว** (ปฏิเสธหมดอายุ/ใช้ซ้ำ + บันทึก `audit_logs`), ลบบัญชีตามสิทธิ PDPA, และ Backup/Restore ครบ **17 ตาราง (`0 FK violations`)** | **PASS** |
+| 3 | **Local Migration & Backup CLI** | `db:migrate:local` เพิ่มคอลัมน์ `orders.customer_id` และตารางสมาชิก 4 ตารางสำเร็จ; `db:backup:local` สำรองและกู้คืนครบ **49 แถว, `fk_violations=0`** | **PASS** |
+| 4 | **Next.js 16.4.6 Production Build** | Compile & TypeScript ผ่านครบทั้ง **37 routes** (รวม `/[locale]/account/*` และ `/admin/customers`) | **PASS** |
+| 5 | **OpenNext Cloudflare Build + Wrangler Dry-Run** | สร้าง `.open-next/worker.js` สำเร็จ; **`Total Upload: 6732.39 KiB (6.57 MiB uncompressed) / gzip: 1358.95 KiB`** (ต่ำกว่าเพดาน 64 MiB ของ Workers Free มาก) | **PASS** |
+| 6 | **Live Standalone HTTP Check** | `/th/account/login` (`200`), `/en/account/register` (`200`), `/th/account` และ `/admin/customers` บล็อกผู้ไม่ล็อกอิน (redirect), `/robots.txt` บล็อก `/th/account` และ `/en/account`, `/th` ไม่มีคำว่า "Phase 3" และใช้ Manifesto Band `bg-[#000000]` + `mix-blend-lighten`, `/th/shop` ปรับช่องค้นหามือถือ `w-full sm:w-64 lg:w-56` แล้ว | **PASS** |
+| 7 | **Zero New Dependencies** | ไม่มีการเพิ่มแพ็กเกจหรือบริการเสียเงินใหม่ใดๆ (`package.json` และ `package-lock.json` คงเดิมจากฐาน 0 vulnerabilities, งบประมาณ 0 บาท) | **PASS** |

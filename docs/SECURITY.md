@@ -16,7 +16,7 @@
 | T-05 | อัปโหลดไฟล์อันตรายแทนสลิป (SVG XSS, Script, ไฟล์ขนาดใหญ่เกิน) | High | ตรวจ MIME allowlist (`image/jpeg`, `image/png`, `image/webp`) + ตรวจ **Magic Bytes** จริง + จำกัดขนาดสูงสุด 5 MB + เก็บนอก Public folder + ส่งออกพร้อม `X-Content-Type-Options: nosniff` และ `Content-Disposition: attachment` *(ผ่านการทดสอบ Spike แล้ว)* |
 | T-06 | คาดเดาเลขออเดอร์เพื่อเข้าถึงข้อมูลลูกค้าอื่น (IDOR / Enumeration) | High | ใช้ `order_ref` แบบสุ่มไม่เรียงลำดับ ร่วมกับ Access Token ความยาวสูง (เก็บเฉพาะ SHA-256 hash ใน DB) และใส่ Rate Limiting |
 | T-07 | เข้าถึงหน้าหรือ API แอดมินโดยไม่มีสิทธิ์ / Privilege Escalation | Critical | ตรวจ Session + RBAC Permission ฝั่งเซิร์ฟเวอร์ทุก Admin Route/Server Action ใช้คุกกี้ `HttpOnly`, `Secure`, `SameSite=Lax` และ CSRF protection |
-| T-08 | รหัสผ่านอ่อนแอหรือระบบ Auth ทำเองมีช่องโหว่ | Critical | ห้ามเขียน Password hashing/Reset/Session เอง ใช้ไลบรารีที่ผ่านการตรวจสอบ (Vetted Auth) ไม่มี Default credential และจำกัดอัตราการล็อกอิน |
+| T-08 | รหัสผ่านอ่อนแอ, ช่องโหว่ Session หรือการเข้าถึงข้อมูลข้ามลูกค้า (Customer IDOR) | Critical | เข้ารหัสรหัสผ่านด้วย Web Crypto `PBKDF2-SHA256` (100,000 iterations + random salt 16 bytes, ไม่เก็บ Plaintext), แยกคุกกี้ `sowess_customer_session` จาก `sowess_admin_session` (`HttpOnly`, `SameSite=Lax`, `Secure` ใน prod), บังคับ `WHERE customer_id = session.customerId` ทุก Query (โปรไฟล์/ที่อยู่/ออเดอร์/สลิป), ลิงก์รีเซ็ตรหัสผ่านเก็บเฉพาะ SHA-256 hash หมดอายุใน 15 นาทีและใช้ครั้งเดียว, เพิกถอน Session อื่นเมื่อเปลี่ยน/รีเซ็ตรหัสผ่าน และจำกัดอัตราการล็อกอิน |
 | T-09 | ความลับ (Secrets) หรือข้อมูลลูกค้าจริงรั่วไหล | Critical | `.gitignore` บล็อก `.env*`, `.dev.vars`, `*.sqlite`, `backups/` เก็บ Secret ใน Platform Secret Store เท่านั้น และใช้ข้อมูลจำลอง (Synthetic data) ใน Dev/Test |
 
 ---

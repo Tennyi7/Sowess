@@ -105,14 +105,18 @@ export function ShopCatalogueView({
         </div>
 
         {/* Search & Sort Form */}
-        <form action={basePath} method="GET" className="flex flex-wrap items-center gap-2">
+        <form
+          action={basePath}
+          method="GET"
+          className="flex w-full flex-wrap items-center gap-2 lg:w-auto"
+        >
           {activeCategory !== "all" && (
             <input type="hidden" name="category" value={activeCategory} />
           )}
           {activeAvailability !== "all" && (
             <input type="hidden" name="availability" value={activeAvailability} />
           )}
-          <div className="relative flex-1 sm:w-56">
+          <div className="relative w-full sm:w-64 lg:w-56">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8C8C8C]" />
             <input
               type="search"
@@ -126,7 +130,7 @@ export function ShopCatalogueView({
             name="sort"
             defaultValue={activeSort}
             aria-label={dict.shop.sortLabel}
-            className="h-10 border border-[#E2E1DD] bg-white px-3 font-mono-archival text-[11px] tracking-[0.06em] uppercase text-[#111111]"
+            className="h-10 flex-1 sm:flex-none border border-[#E2E1DD] bg-white px-3 font-mono-archival text-[11px] tracking-[0.06em] uppercase text-[#111111]"
           >
             <option value="newest">{dict.shop.sortNewest}</option>
             <option value="price_asc">{dict.shop.sortPriceAsc}</option>

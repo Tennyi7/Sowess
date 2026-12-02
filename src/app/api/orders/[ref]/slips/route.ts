@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { isAllowedSameOrigin } from "@/lib/security/origin-guard";
+import { getCurrentCustomer } from "@/lib/auth/customer-auth";
 import { submitGuestPaymentSlip } from "@/lib/db/payments";
 
 function getClientIp(request: Request): string {
@@ -39,9 +40,10 @@ export async function POST(
   const token = String(formData.get("token") ?? "").trim();
   const transferredAtNote = String(formData.get("transferred_at_note") ?? "").trim();
   const file = formData.get("slip");
+  const customer = await getCurrentCustomer();
 
-  if (!token) {
-    return NextResponse.json({ error: "Missing order access token." }, { status: 401 });
+  if (!token && !customer) {
+    return NextResponse.json({ error: "Missing order access token or active member session." }, { status: 401 });
   }
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "Please attach a payment slip image." }, { status: 400 });
@@ -50,7 +52,8 @@ export async function POST(
   const arrayBuffer = await file.arrayBuffer();
   const result = await submitGuestPaymentSlip({
     orderRef: ref,
-    guestToken: token,
+    guestToken: token || null,
+    customerId: customer?.id ?? null,
     fileBytes: new Uint8Array(arrayBuffer),
     declaredMime: file.type,
     transferredAtNote,

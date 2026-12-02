@@ -11,7 +11,7 @@ export function PaymentSlipUploadForm({
   locale,
 }: {
   orderRef: string;
-  guestToken: string;
+  guestToken?: string;
   locale: Locale;
 }) {
   const router = useRouter();
@@ -32,7 +32,9 @@ export function PaymentSlipUploadForm({
 
     try {
       const fd = new FormData();
-      fd.set("token", guestToken);
+      if (guestToken) {
+        fd.set("token", guestToken);
+      }
       fd.set("transferred_at_note", transferredAtNote);
       fd.set("slip", file);
 

@@ -1,6 +1,6 @@
 # SOWESS BKK — Fashion Brand E-commerce Website
 
-> **สถานะโปรเจกต์:** **Phase 6 — Launch Readiness เสร็จสิ้นฝั่งวิศวกรรม (ติดตั้ง Official Logo + IG `@sowess.bkk` + SEO + นโยบายร่าง TH/EN + Launch Checklist — Local Verified, ยังไม่ได้ Deploy สู่สาธารณะ)**  
+> **สถานะโปรเจกต์:** **Phase 6 Launch Readiness + Customer Membership Revision เสร็จสิ้นฝั่งวิศวกรรม (รองรับทั้ง Guest Checkout และ Customer Membership 0 THB + Official Logo + IG `@sowess.bkk` + SEO + นโยบายร่าง TH/EN — Local Verified, ยังไม่ได้ Deploy สู่สาธารณะ)**  
 > **แบรนด์:** **SOWESS BKK** — *"Sow the thought. Wear the truth."*  
 > **ทิศทางงานออกแบบ:** โครงสร้าง Minimal Luxury Streetwear ผสม Vintage / Retro / Underground + Distressed `SOWESS` Logo (ดู `docs/design/BRAND_GUIDELINES.md` และ `docs/DESIGN_DIRECTION.md`)  
 > **งบประมาณเป้าหมาย:** 0 THB (ใช้เฉพาะ Free Tier ที่อนุญาตเชิงพาณิชย์ และไม่มีค่าใช้จ่ายแอบแฝง)  
@@ -8,7 +8,7 @@
 
 ## ภาพรวมโปรเจกต์
 
-เว็บไซต์อีคอมเมิร์ซทางการของแบรนด์ **SOWESS BKK** (สไตล์ Minimal Luxury Streetwear ผสมรายละเอียด Vintage / Retro) รองรับมือถือและเดสก์ท็อป พร้อม Guest Checkout, สต็อกพร้อมส่งและพรีออเดอร์ (จองสต็อกค้างชำระ 2 ชั่วโมง, ตะกร้าผสมส่งพร้อมกันเมื่อสินค้าพรีออเดอร์พร้อม), ชำระเงินโอนผ่านธนาคาร/QR แบบตรวจสลิปโดยแอดมิน และแดชบอร์ดแอดมินที่รองรับการขยายสิทธิ์พนักงาน (RBAC) ในอนาคต *(เลื่อนระบบบัญชีลูกค้าออกไปจนกว่าจะมี Custom Domain)*
+เว็บไซต์อีคอมเมิร์ซทางการของแบรนด์ **SOWESS BKK** (สไตล์ Minimal Luxury Streetwear ผสมรายละเอียด Vintage / Retro) รองรับมือถือและเดสก์ท็อป พร้อมทั้ง **Guest Checkout** และ **Customer Membership** (My Account, บันทึกที่อยู่จัดส่งในไทย, ประวัติ/สถานะคำสั่งซื้อ, เปลี่ยนรหัสผ่าน, ลบบัญชีตามสิทธิ PDPA และลิงก์รีเซ็ต 15 นาทีแบบใช้ครั้งเดียวโดย Owner Admin), สต็อกพร้อมส่งและพรีออเดอร์ (จองสต็อกค้างชำระ 2 ชั่วโมง, ตะกร้าผสมส่งพร้อมกันเมื่อสินค้าพรีออเดอร์พร้อม), ชำระเงินโอนผ่านธนาคาร/QR แบบตรวจสลิปโดยแอดมิน และแดชบอร์ดแอดมินที่รองรับการขยายสิทธิ์พนักงาน (RBAC) ในอนาคต
 
 ## ความพร้อมของเครื่องพัฒนา (ตรวจสอบเมื่อ 2026-12-02)
 

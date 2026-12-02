@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentAdmin } from "@/lib/auth/admin-auth";
+import { getCurrentCustomer } from "@/lib/auth/customer-auth";
 import { getAuthorizedPaymentSlipObject } from "@/lib/db/payments";
 
 export async function GET(
@@ -11,10 +12,14 @@ export async function GET(
   const guestOrderRef = url.searchParams.get("ref");
   const guestToken = url.searchParams.get("token");
 
-  const admin = await getCurrentAdmin();
+  const [admin, customer] = await Promise.all([
+    getCurrentAdmin(),
+    getCurrentCustomer(),
+  ]);
   const result = await getAuthorizedPaymentSlipObject({
     submissionId: id,
     admin,
+    customerId: customer?.id ?? null,
     guestOrderRef,
     guestToken,
   });

@@ -18,29 +18,29 @@ function getDraftPolicySections(locale: Locale, slug: PolicySlug): PolicySection
       ? [
           {
             heading: "1. ข้อมูลส่วนบุคคลที่เราจัดเก็บ (Data Minimization)",
-            body: "SOWESS BKK จัดเก็บเฉพาะข้อมูลที่จำเป็นต่อการดำเนินการคำสั่งซื้อและการจัดส่ง ได้แก่ ชื่อ-นามสกุล, เบอร์โทรศัพท์, อีเมล (ไม่บังคับ), ที่อยู่จัดส่งในประเทศไทย และหลักฐานการโอนเงิน (สลิป) โดยไม่มีการจัดเก็บข้อมูลบัตรเครดิตหรือคุกกี้ติดตามโฆษณาบุคคลที่สาม",
+            body: "SOWESS BKK จัดเก็บเฉพาะข้อมูลที่จำเป็นต่อการดำเนินการคำสั่งซื้อและการจัดส่ง ได้แก่ ชื่อ-นามสกุล, เบอร์โทรศัพท์, อีเมล, ที่อยู่จัดส่งในประเทศไทย และหลักฐานการโอนเงิน (สลิป) หากลูกค้าเลือกสมัครสมาชิก (ไม่บังคับ) ระบบจะจัดเก็บอีเมล ชื่อ เบอร์โทร ที่อยู่ที่บันทึกไว้ และรหัสผ่านในรูปแบบแฮช (PBKDF2-SHA256) โดยไม่มีการจัดเก็บข้อมูลบัตรเครดิตหรือคุกกี้ติดตามโฆษณาบุคคลที่สาม",
           },
           {
             heading: "2. การจัดเก็บสลิปโอนเงินอย่างปลอดภัย",
-            body: "สลิปการโอนเงินที่ลูกค้าอัปโหลดถูกจัดเก็บในพื้นที่ส่วนตัว (Private Storage) เข้าถึงได้เฉพาะแอดมินที่ได้รับสิทธิ์และเจ้าของคำสั่งซื้อผ่านโทเค็นส่วนตัวเท่านั้น",
+            body: "สลิปการโอนเงินที่ลูกค้าอัปโหลดถูกจัดเก็บในพื้นที่ส่วนตัว (Private Storage) เข้าถึงได้เฉพาะแอดมินที่ได้รับสิทธิ์และเจ้าของคำสั่งซื้อผ่านโทเค็นส่วนตัวหรือบัญชีสมาชิกเจ้าของออเดอร์เท่านั้น",
           },
           {
             heading: "3. สิทธิของเจ้าของข้อมูลตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA)",
-            body: "ลูกค้าสามารถติดต่อขอเข้าถึง แก้ไข หรือลบข้อมูลส่วนบุคคลผ่านช่องทางทางการของ SOWESS BKK (@sowess.bkk) [รอเจ้าของแบรนด์ยืนยันระยะเวลาเก็บรักษาและอีเมลผู้ควบคุมข้อมูลก่อนเปิดขายจริง]",
+            body: "สมาชิกสามารถแก้ไขข้อมูลส่วนตัว ที่อยู่จัดส่ง หรือลบบัญชีสมาชิกได้ด้วยตนเองที่หน้าบัญชีของฉัน (My Account) และลูกค้าทุกคนสามารถติดต่อขอเข้าถึง แก้ไข หรือลบข้อมูลผ่านช่องทางทางการของ SOWESS BKK (@sowess.bkk) [รอเจ้าของแบรนด์ยืนยันระยะเวลาเก็บรักษาและอีเมลผู้ควบคุมข้อมูลก่อนเปิดขายจริง]",
           },
         ]
       : [
           {
             heading: "1. Personal Data Collected (Data Minimization)",
-            body: "SOWESS BKK collects only the minimum details needed to fulfil orders: full name, phone number, optional email, Thailand shipping address, and uploaded bank transfer slips. We do not store payment card data or third-party advertising tracking cookies.",
+            body: "SOWESS BKK collects only the minimum details needed to fulfil orders: full name, phone number, email, Thailand shipping address, and uploaded bank transfer slips. If you choose optional Customer Membership, we also store your email, profile, saved addresses, and a PBKDF2-SHA256 hashed password (never plaintext). We do not store payment card data or third-party advertising tracking cookies.",
           },
           {
             heading: "2. Private Payment Evidence Storage",
-            body: "Uploaded payment slips are stored in private restricted storage accessible only to authorized SOWESS BKK admins and the relevant guest via their private order access token.",
+            body: "Uploaded payment slips are stored in private restricted storage accessible only to authorized SOWESS BKK admins and the order owner (via guest access token or authenticated member session).",
           },
           {
             heading: "3. Your Rights Under Thai PDPA",
-            body: "You may request access, correction, or deletion of your personal data via SOWESS BKK official Instagram (@sowess.bkk). [Owner to confirm exact retention period and formal data-controller contact prior to public launch.]",
+            body: "Members can edit their profile, manage saved addresses, or permanently delete/anonymize their account directly in My Account. All customers may also request access, correction, or deletion via SOWESS BKK official Instagram (@sowess.bkk). [Owner to confirm exact retention period and formal data-controller contact prior to public launch.]",
           },
         ];
   }

@@ -42,9 +42,9 @@
 - **สถานะ:** **Deferred by Owner (D-01 — พักไว้ยังไม่ตัดสินใจในรอบนี้)**
 - **บริบท:** เจ้าของแบรนด์แจ้งให้ยังไม่ต้องดำเนินการ D-01 ในขณะนี้ จะคงโครงสร้าง `MediaStorageProvider` Abstraction ไว้เพื่อให้เลือกเสียบ R2 หรือ Supabase Storage ได้ในภายหลังโดยไม่กระทบโครงสร้างระบบ
 
-### ADR-006: แนวทางบัญชีลูกค้าและอีเมลในงบ 0 บาท
-- **สถานะ:** **Accepted by Owner (2026-12-02 — D-05)**
-- **การตัดสินใจ:** **เลื่อนระบบบัญชีลูกค้า (Customer Accounts) ออกไปจนกว่าแบรนด์จะมี Custom Domain** และเปิดใช้งานรอบแรกด้วย **Guest Checkout + Secure Guest Order Lookup** เท่านั้น เพื่อให้ระบบปลอดภัยและคุมงบ 0 บาทได้จริง
+### ADR-006: แนวทางบัญชีลูกค้า (Customer Membership) และรีเซ็ตรหัสผ่านในงบ 0 บาท
+- **สถานะ:** **Revised & Approved by Owner (2026-12-02 — D-05 Revision)**
+- **การตัดสินใจ:** เพิ่มระบบ **Customer Membership (0 บาท)** ควบคู่กับ **Guest Checkout** (ไม่บังคับสมัครสมาชิก) โดยมีสมัคร/เข้าสู่ระบบ/ออกจากระบบด้วย Email+Password (`PBKDF2-SHA256`, คุกกี้ `sowess_customer_session` แยกจากแอดมิน), หน้า My Account, จัดการที่อยู่จัดส่งในไทย, ดูประวัติและรายละเอียดคำสั่งซื้อของตนเองเท่านั้น (Customer Isolation), เปลี่ยนรหัสผ่าน, ลบบัญชีตามสิทธิ PDPA และใช้ **Option A (15-minute single-use password reset link)** ที่ Owner Admin ออกลิงก์ผ่าน `/admin/customers` หลังยืนยันตัวตนทาง `@sowess.bkk` เพื่อคุมงบ 0 บาทโดยยังไม่ซื้อ Custom Domain หรือ Email Service เสียเงิน
 
 ### ADR-007: ผลการทดสอบ Next.js + OpenNext Cloudflare Spike (Local Build & D1)
 - **สถานะ:** **Verified Locally (2026-12-02) — Live Remote 10 ms CPU Pending Deployment Phase**
@@ -73,4 +73,4 @@
 | **D-02** | โดเมนช่วงเปิดร้าน | พักไว้ก่อนตามคำสั่งเจ้าของ *(ยังไม่ล็อกโดเมน)* | **Deferred (พักไว้)** |
 | **D-03** | เวลาหมดอายุการจองสต็อกที่ยังไม่ชำระเงิน | **2 ชั่วโมง (120 นาที)** | **Confirmed (2026-12-02)** |
 | **D-04** | กติกาตะกร้าผสม (พร้อมส่ง + พรีออเดอร์) | **ส่งพร้อมกันเมื่อสินค้าพรีออเดอร์พร้อม** | **Confirmed (2026-12-02)** |
-| **D-05** | แนวทางบัญชีลูกค้า (Phase 5) | **เลื่อนบัญชีลูกค้าจนกว่าจะมี Custom Domain** (เปิดด้วย Guest Checkout) | **Confirmed (2026-12-02)** |
+| **D-05** | แนวทางบัญชีลูกค้า (Customer Membership) | **เปิดใช้งาน Customer Membership (0 บาท) + Option A (ลิงก์รีเซ็ต 15 นาทีโดย Owner Admin) ควบคู่กับ Guest Checkout** *(แก้ไขจากมติเดิมตามอนุมัติเจ้าของแบรนด์)* | **Revised & Implemented (2026-12-02)** |

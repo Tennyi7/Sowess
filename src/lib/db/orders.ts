@@ -27,6 +27,7 @@ export interface StoreCheckoutConfig {
 export interface OrderRow {
   id: string;
   order_ref: string;
+  customer_id?: string | null;
   guest_token_hash: string;
   idempotency_key: string;
   locale: Locale;
@@ -407,6 +408,7 @@ export async function quoteCartServer(
 export interface CreateGuestOrderInput {
   idempotencyKey: string;
   locale: Locale;
+  customer_id?: string | null;
   items: Array<{ variantId: string; quantity: number }>;
   customer_name: string;
   customer_phone: string;
@@ -606,7 +608,7 @@ export async function createGuestOrderAtomic(
 
     await tx.run(
       `INSERT INTO orders (
-        id, order_ref, guest_token_hash, idempotency_key, locale,
+        id, order_ref, customer_id, guest_token_hash, idempotency_key, locale,
         payment_status, fulfilment_status, is_mixed_cart, mixed_cart_policy,
         subtotal_satang, shipping_satang, discount_satang, grand_total_satang,
         customer_name, customer_phone, customer_email,
@@ -614,7 +616,7 @@ export async function createGuestOrderAtomic(
         delivery_note, order_note, reservation_expires_at, is_synthetic_test,
         created_at, updated_at
       ) VALUES (
-        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?, ?,
         'awaiting_payment', 'unfulfilled', ?, ?,
         ?, ?, ?, ?,
         ?, ?, ?,
@@ -625,6 +627,7 @@ export async function createGuestOrderAtomic(
       [
         orderId,
         orderRef,
+        input.customer_id ?? null,
         guestTokenHash,
         input.idempotencyKey,
         input.locale,
@@ -685,7 +688,7 @@ export async function createGuestOrderAtomic(
     await recordAuditLog(
       {
         actorType: "customer",
-        actorId: "guest",
+        actorId: input.customer_id ?? "guest",
         action: "ORDER_CREATED",
         entityType: "order",
         entityId: orderId,

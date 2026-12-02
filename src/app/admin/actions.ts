@@ -17,6 +17,7 @@ import {
   updateAdminUserRole,
   type AdminRoleCode,
 } from "@/lib/auth/admin-auth";
+import { createCustomerPasswordResetLinkAdmin } from "@/lib/auth/customer-auth";
 import {
   archiveProductAdmin,
   createProductAdmin,
@@ -596,4 +597,41 @@ export async function changeAdminRoleAction(
 
   revalidatePath("/admin/users");
   return { success: "Role updated and audited." };
+}
+
+export interface ResetLinkActionState {
+  error?: string;
+  resetPath?: string;
+  expiresAt?: string;
+  customerEmail?: string;
+}
+
+export async function issueCustomerResetLinkAction(
+  _prev: ResetLinkActionState,
+  formData: FormData
+): Promise<ResetLinkActionState> {
+  let admin;
+  try {
+    admin = await requireAdminPermission("admins:manage");
+  } catch {
+    return { error: "Forbidden — Owner permission required." };
+  }
+
+  const customerId = String(formData.get("customer_id") ?? "").trim();
+  const localeRaw = String(formData.get("locale") ?? "th");
+  const locale = localeRaw === "en" ? "en" : "th";
+  if (!customerId) {
+    return { error: "Missing customer ID." };
+  }
+
+  try {
+    const res = await createCustomerPasswordResetLinkAdmin(admin.id, customerId);
+    return {
+      resetPath: `/${locale}/account/reset-password?token=${res.rawToken}`,
+      expiresAt: res.expiresAt,
+      customerEmail: res.customerEmail,
+    };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to generate reset link." };
+  }
 }

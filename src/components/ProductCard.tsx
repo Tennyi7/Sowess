@@ -15,11 +15,12 @@ export function ProductCard({ product, locale }: ProductCardProps) {
   const primaryImg = product.images[0];
   const secondaryImg = product.images[1];
 
-  const primarySrc = primaryImg?.storage_key ?? "/placeholders/studio-front-dark.svg";
+  const primarySrc =
+    primaryImg?.storage_key?.trim() || "/placeholders/studio-front-dark.svg";
   const primaryAlt =
     (locale === "th" ? primaryImg?.alt_th : primaryImg?.alt_en) ?? title;
 
-  const secondarySrc = secondaryImg?.storage_key;
+  const secondarySrc = secondaryImg?.storage_key?.trim() || "";
   const secondaryAlt =
     (locale === "th" ? secondaryImg?.alt_th : secondaryImg?.alt_en) ?? title;
 

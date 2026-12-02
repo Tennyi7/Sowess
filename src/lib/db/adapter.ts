@@ -183,6 +183,13 @@ const DEFAULT_ROLES: Array<{ id: string; code: string; name: string; permissions
 export async function applyMigrationsAndBaseRoles(db: DbAdapter): Promise<void> {
   await db.exec(INITIAL_CATALOGUE_SQL);
 
+  // Safe non-breaking column migration for existing SQLite/D1 databases created before Migration 0004
+  const orderCols = await db.all<{ name: string }>("PRAGMA table_info(orders)");
+  if (!orderCols.some((c) => c.name === "customer_id")) {
+    await db.exec("ALTER TABLE orders ADD COLUMN customer_id TEXT REFERENCES customers(id);");
+  }
+  await db.exec("CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id);");
+
   for (const role of DEFAULT_ROLES) {
     await db.run("INSERT OR IGNORE INTO roles (id, code, name) VALUES (?, ?, ?)", [
       role.id,

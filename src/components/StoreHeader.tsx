@@ -3,16 +3,17 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, Search, ShoppingBag, X } from "lucide-react";
+import { Menu, Search, ShoppingBag, User, X } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useCart } from "@/components/CartContext";
 import { getDictionary, switchLocalePath, type Locale } from "@/lib/i18n";
 
 interface StoreHeaderProps {
   locale: Locale;
+  customerName?: string | null;
 }
 
-export function StoreHeader({ locale }: StoreHeaderProps) {
+export function StoreHeader({ locale, customerName = null }: StoreHeaderProps) {
   const dict = getDictionary(locale);
   const { totalCount, openDrawer } = useCart();
   const pathname = usePathname() || `/${locale}`;
@@ -116,6 +117,17 @@ export function StoreHeader({ locale }: StoreHeaderProps) {
             </Link>
           </div>
 
+          <Link
+            href={customerName ? `/${locale}/account` : `/${locale}/account/login`}
+            aria-label={customerName ? dict.nav.account : dict.nav.signIn}
+            className="hidden sm:inline-flex h-11 items-center gap-1.5 px-1.5 text-[#111111] hover:text-[#595959] transition-colors"
+          >
+            <User className="h-[17px] w-[17px]" strokeWidth={1.6} />
+            <span className="font-mono-archival text-[11px] tracking-[0.1em] uppercase max-w-[96px] truncate">
+              {customerName ? dict.nav.account : dict.nav.signIn}
+            </span>
+          </Link>
+
           <button
             type="button"
             onClick={openDrawer}
@@ -196,6 +208,13 @@ export function StoreHeader({ locale }: StoreHeaderProps) {
                     {item.label}
                   </Link>
                 ))}
+                <Link
+                  href={customerName ? `/${locale}/account` : `/${locale}/account/login`}
+                  onClick={() => setMobileOpen(false)}
+                  className="py-3 font-display text-base font-medium tracking-[0.06em] uppercase text-[#111111] border-b border-[#F2F1ED]"
+                >
+                  {customerName ? dict.nav.account : dict.nav.signIn}
+                </Link>
                 <Link
                   href={`/${locale}/track-order`}
                   onClick={() => setMobileOpen(false)}
