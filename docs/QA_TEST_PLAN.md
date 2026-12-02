@@ -51,3 +51,15 @@
 | 6 | **OpenNext Cloudflare Build + Wrangler Dry-Run** | `@opennextjs/cloudflare 1.20.19` + `wrangler 4.170.0` สร้าง `.open-next/worker.js` สำเร็จ; **`Total Upload: 5137.91 KiB (5.02 MiB uncompressed) / gzip: 1059.11 KiB`** (ต่ำกว่าเพดาน 64 MiB ของ Workers Free มาก) | **PASS** |
 | 7 | **Live HTTP Smoke Tests (Local SQLite on Next 16.4.6)** | ทุกเส้นทางหน้าร้าน 7 หน้า (`/th`, `/en`, `/th/shop`, `/en/shop?availability=pre_order`, `/th/products/sample-washed-heavyweight-tee`, `/en/products/sample-distressed-zip-hoodie-preorder`, `/th/policies/privacy`) คืน **`200 OK`** พร้อมสโลแกนทางการ; `/admin` คืน **`307 -> /admin/setup`** | **PASS** |
 | 8 | **Live Cloudflare D1 / Miniflare SSR Check** | โหมด D1 (`USE_LOCAL_SQLITE=false`) เชื่อมต่อ Local D1 binding (`cloudflare-internal:d1-api`) สำเร็จ — Auto-migration ทำงานถูกต้อง `/th` คืน `200`, `/admin` คืน `307 -> /admin/setup` | **PASS** |
+
+---
+
+## 4. บันทึกผลการทดสอบจริง — Phase 3 Cart, Guest Checkout & Orders (2026-12-02)
+
+| # | ชุดการทดสอบ | ผลลัพธ์จริง | สถานะ |
+| :-: | :--- | :--- | :---: |
+| 1 | **TypeScript (`npm run typecheck`)** | `tsc --noEmit` ผ่าน 0 errors | **PASS** |
+| 2 | **Vitest Concurrency, Idempotency & Security (`npm test`)** | ผ่านครบ **10/10** (`tests/phase2.test.ts` 5/5 + `tests/phase3.test.ts` 5/5): 20 เธรดแย่งสต็อก 5 ชิ้น → สำเร็จ 5 ปฏิเสธ 15 (`reserved=5/5`); 10 เธรดพรีออเดอร์โควต้า 3 → สำเร็จ 3 ปฏิเสธ 7; Idempotency คืนเลขออเดอร์เดิมไม่หักสต็อกซ้ำ; คง Snapshot ถาวรแม้แก้ชื่อสินค้าภายหลัง; หมดอายุ 2 ชม. (`D-03`) คืนสต็อกและบันทึก `RESERVATION_EXPIRED`; ตรวจโทเค็นผิดถูกปฏิเสธ + Rate limiter | **PASS** |
+| 3 | **Next.js 16.4.6 Build (`npm run build`)** | Turbopack compile ผ่านใน `2.6s` ครบทั้ง 21 routes (รวม `/[locale]/cart`, `/[locale]/checkout`, `/[locale]/order/[ref]`, `/[locale]/track-order`, `/admin/orders`, `/admin/settings`, `/api/cart/quote`, `/api/checkout`) | **PASS** |
+| 4 | **Live E2E HTTP Checkout & Token Lookup** | `/th/cart`, `/en/checkout`, `/th/track-order` คืน `200`; `POST /api/cart/quote` ตะกร้าผสมคืน `200 (mixed=true, total=398000)`; `POST /api/checkout` คืน `201 (SW-75F3C078 + guestToken)`; ยิงซ้ำด้วยคีย์เดิมคืน `200 (idempotentHit=true)`; เปิดดูด้วยโทเค็นจริงคืน `200` และโทเค็นผิดถูกปฏิเสธ (`ACCESS DENIED`) | **PASS** |
+| 5 | **OpenNext Cloudflare Build + Wrangler Dry-Run (Phase 3)** | สร้าง `.open-next/worker.js` สำเร็จ; **`Total Upload: 6280.20 KiB (6.13 MiB uncompressed) / gzip: 1294.49 KiB`** (ต่ำกว่าเพดาน 64 MiB ของ Workers Free มาก) | **PASS** |

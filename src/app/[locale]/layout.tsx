@@ -2,6 +2,7 @@ import React from "react";
 import { notFound } from "next/navigation";
 import { StoreHeader } from "@/components/StoreHeader";
 import { StoreFooter } from "@/components/StoreFooter";
+import { CartProvider } from "@/components/CartContext";
 import { getDictionary, isLocale } from "@/lib/i18n";
 
 export default async function LocaleLayout({
@@ -18,14 +19,16 @@ export default async function LocaleLayout({
   const dict = getDictionary(locale);
 
   return (
-    <div lang={locale} className="flex min-h-screen flex-col bg-white text-[#111111]">
-      {/* Clearly label Phase 2 synthetic preview banner */}
-      <div className="bg-[#0A0A0A] px-4 py-2 text-center font-mono-archival text-[10px] sm:text-[11px] tracking-[0.06em] text-[#FAFAFA]/85">
-        {dict.home.syntheticBanner}
+    <CartProvider locale={locale}>
+      <div lang={locale} className="flex min-h-screen flex-col bg-white text-[#111111]">
+        {/* Clearly label Phase 3 staging/synthetic preview banner */}
+        <div className="bg-[#0A0A0A] px-4 py-2 text-center font-mono-archival text-[10px] sm:text-[11px] tracking-[0.06em] text-[#FAFAFA]/85">
+          {dict.checkout.stagingNotice}
+        </div>
+        <StoreHeader locale={locale} />
+        <main className="flex-1">{children}</main>
+        <StoreFooter locale={locale} />
       </div>
-      <StoreHeader locale={locale} />
-      <main className="flex-1">{children}</main>
-      <StoreFooter locale={locale} />
-    </div>
+    </CartProvider>
   );
 }

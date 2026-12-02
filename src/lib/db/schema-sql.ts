@@ -115,4 +115,65 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS store_settings (
+    key TEXT PRIMARY KEY,
+    value_json TEXT NOT NULL,
+    updated_by_admin_id TEXT REFERENCES admin_users(id),
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+    id TEXT PRIMARY KEY,
+    order_ref TEXT NOT NULL UNIQUE,
+    guest_token_hash TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL UNIQUE,
+    locale TEXT NOT NULL CHECK (locale IN ('th','en')),
+    payment_status TEXT NOT NULL CHECK (payment_status IN ('awaiting_payment','payment_review','paid','rejected','needs_review','refunded')),
+    fulfilment_status TEXT NOT NULL CHECK (fulfilment_status IN ('unfulfilled','processing','partially_fulfilled','shipped','completed','cancelled')),
+    is_mixed_cart INTEGER NOT NULL DEFAULT 0 CHECK (is_mixed_cart IN (0,1)),
+    mixed_cart_policy TEXT NOT NULL DEFAULT 'ship_together',
+    subtotal_satang INTEGER NOT NULL CHECK (subtotal_satang >= 0),
+    shipping_satang INTEGER NOT NULL CHECK (shipping_satang >= 0),
+    discount_satang INTEGER NOT NULL DEFAULT 0 CHECK (discount_satang >= 0),
+    grand_total_satang INTEGER NOT NULL CHECK (grand_total_satang = subtotal_satang + shipping_satang - discount_satang),
+    customer_name TEXT NOT NULL,
+    customer_phone TEXT NOT NULL,
+    customer_email TEXT NOT NULL DEFAULT '',
+    shipping_address_line TEXT NOT NULL,
+    subdistrict TEXT NOT NULL,
+    district TEXT NOT NULL,
+    province TEXT NOT NULL,
+    postal_code TEXT NOT NULL,
+    delivery_note TEXT NOT NULL DEFAULT '',
+    order_note TEXT NOT NULL DEFAULT '',
+    reservation_expires_at TEXT,
+    is_synthetic_test INTEGER NOT NULL DEFAULT 1 CHECK (is_synthetic_test IN (0,1)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_orders_ref ON orders(order_ref);
+CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_orders_expiry ON orders(payment_status, fulfilment_status, reservation_expires_at);
+
+CREATE TABLE IF NOT EXISTS order_items (
+    id TEXT PRIMARY KEY,
+    order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE RESTRICT,
+    product_id TEXT NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+    variant_id TEXT NOT NULL REFERENCES product_variants(id) ON DELETE RESTRICT,
+    product_title_th TEXT NOT NULL,
+    product_title_en TEXT NOT NULL,
+    sku TEXT NOT NULL,
+    variant_label_th TEXT NOT NULL,
+    variant_label_en TEXT NOT NULL,
+    fulfilment_type TEXT NOT NULL CHECK (fulfilment_type IN ('ready_to_ship','pre_order')),
+    preorder_eta_snapshot_th TEXT NOT NULL DEFAULT '',
+    preorder_eta_snapshot_en TEXT NOT NULL DEFAULT '',
+    unit_price_satang INTEGER NOT NULL CHECK (unit_price_satang > 0),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    line_total_satang INTEGER NOT NULL CHECK (line_total_satang = unit_price_satang * quantity)
+);
+
+CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
 `;

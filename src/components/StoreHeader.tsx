@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, Search, ShoppingBag, X } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
+import { useCart } from "@/components/CartContext";
 import { getDictionary, switchLocalePath, type Locale } from "@/lib/i18n";
 
 interface StoreHeaderProps {
@@ -13,6 +14,7 @@ interface StoreHeaderProps {
 
 export function StoreHeader({ locale }: StoreHeaderProps) {
   const dict = getDictionary(locale);
+  const { totalCount, openDrawer } = useCart();
   const pathname = usePathname() || `/${locale}`;
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -114,16 +116,17 @@ export function StoreHeader({ locale }: StoreHeaderProps) {
             </Link>
           </div>
 
-          <Link
-            href={`/${locale}/shop`}
-            title={dict.pdp.addToBagPhase2}
+          <button
+            type="button"
+            onClick={openDrawer}
+            aria-label={dict.cart.title}
             className="inline-flex h-11 items-center gap-1.5 px-2 text-[#111111] hover:text-[#595959] transition-colors"
           >
             <ShoppingBag className="h-[18px] w-[18px]" strokeWidth={1.6} />
-            <span className="hidden sm:inline font-mono-archival text-[11px] tracking-[0.12em]">
-              {dict.nav.bag} (0)
+            <span className="font-mono-archival text-[11px] tracking-[0.12em]">
+              <span className="hidden sm:inline">{dict.nav.bag} </span>({totalCount})
             </span>
-          </Link>
+          </button>
         </div>
       </div>
 
@@ -193,6 +196,13 @@ export function StoreHeader({ locale }: StoreHeaderProps) {
                     {item.label}
                   </Link>
                 ))}
+                <Link
+                  href={`/${locale}/track-order`}
+                  onClick={() => setMobileOpen(false)}
+                  className="py-3 font-display text-base font-medium tracking-[0.06em] uppercase text-[#111111] border-b border-[#F2F1ED]"
+                >
+                  {dict.cart.trackOrder}
+                </Link>
                 <Link
                   href="/admin"
                   onClick={() => setMobileOpen(false)}

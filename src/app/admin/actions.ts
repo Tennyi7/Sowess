@@ -20,6 +20,8 @@ import {
   updateVariantStockAndPriceAdmin,
 } from "@/lib/db/catalogue";
 import { parseThbToSatang } from "@/lib/money";
+import { updateShippingFlatRateAdmin } from "@/lib/db/orders";
+import { parseShippingThbToSatang, shippingSettingsSchema } from "@/lib/validation/checkout";
 import {
   adminLoginSchema,
   adminSetupSchema,
@@ -316,4 +318,33 @@ export async function updateVariantQuickAction(
   revalidatePath("/en/shop");
   revalidatePath(`/admin/products/${parsed.data.product_id}`);
   return { success: "Variant saved and audited." };
+}
+
+export async function updateShippingSettingsAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  let admin;
+  try {
+    admin = await requireAdminPermission("settings:payment_write");
+  } catch {
+    return { error: "Unauthorized." };
+  }
+
+  const parsed = shippingSettingsSchema.safeParse({
+    shipping_flat_rate_thb: formData.get("shipping_flat_rate_thb"),
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid shipping rate" };
+  }
+
+  try {
+    const satang = parseShippingThbToSatang(parsed.data.shipping_flat_rate_thb);
+    await updateShippingFlatRateAdmin(admin.id, satang);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to save shipping setting" };
+  }
+
+  revalidatePath("/admin/settings");
+  return { success: "Shipping flat rate saved and recorded in audit log." };
 }

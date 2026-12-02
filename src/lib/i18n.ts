@@ -108,6 +108,76 @@ export interface Dictionary {
     languageLabel: string;
   };
   policyPlaceholderNotice: string;
+  cart: {
+    title: string;
+    emptyTitle: string;
+    emptySub: string;
+    continueShopping: string;
+    viewBag: string;
+    proceedCheckout: string;
+    subtotal: string;
+    shipping: string;
+    shippingTbd: string;
+    grandTotal: string;
+    remove: string;
+    mixedNoticeTitle: string;
+    mixedNoticeBody: string;
+    reservationNote: string;
+    unavailableWarning: string;
+    addToBag: string;
+    addedToBag: string;
+    trackOrder: string;
+  };
+  checkout: {
+    title: string;
+    backToBag: string;
+    contactHeading: string;
+    addressHeading: string;
+    paymentHeading: string;
+    summaryHeading: string;
+    fullName: string;
+    phone: string;
+    emailOptional: string;
+    addressLine: string;
+    subdistrict: string;
+    district: string;
+    province: string;
+    postalCode: string;
+    deliveryNote: string;
+    orderNote: string;
+    paymentMethodTitle: string;
+    paymentMethodDesc: string;
+    acceptPolicies: string;
+    confirmOrder: string;
+    submitting: string;
+    serverTotalsNote: string;
+    stagingNotice: string;
+  };
+  order: {
+    confirmedTitle: string;
+    orderRefLabel: string;
+    copyLink: string;
+    copied: string;
+    keepLinkWarning: string;
+    paymentStatusLabel: string;
+    fulfilmentStatusLabel: string;
+    reservationUntilLabel: string;
+    expiredBanner: string;
+    itemsHeading: string;
+    shippingToHeading: string;
+    paymentNextStepHeading: string;
+    paymentPhase4Placeholder: string;
+    notFoundTitle: string;
+    notFoundBody: string;
+    trackTitle: string;
+    trackSubtitle: string;
+    orderRefPlaceholder: string;
+    tokenLabel: string;
+    tokenPlaceholder: string;
+    trackSubmit: string;
+    paymentStatuses: Record<string, string>;
+    fulfilmentStatuses: Record<string, string>;
+  };
 }
 
 const EN: Dictionary = {
@@ -210,6 +280,96 @@ const EN: Dictionary = {
   },
   policyPlaceholderNotice:
     "DRAFT PLACEHOLDER — Official Thai/English legal and store policies must be provided and reviewed by the SOWESS BKK owner before Phase 6 public launch.",
+  cart: {
+    title: "YOUR BAG",
+    emptyTitle: "YOUR BAG IS EMPTY",
+    emptySub: "Explore ready-to-ship pieces or limited pre-order drops.",
+    continueShopping: "CONTINUE SHOPPING",
+    viewBag: "VIEW FULL BAG",
+    proceedCheckout: "PROCEED TO CHECKOUT",
+    subtotal: "Subtotal",
+    shipping: "Shipping",
+    shippingTbd: "THB 0 (Owner to configure flat rate in Admin)",
+    grandTotal: "Grand Total",
+    remove: "Remove",
+    mixedNoticeTitle: "MIXED CART — SHIP TOGETHER",
+    mixedNoticeBody:
+      "This order includes pre-order items. All items will ship together once pre-order items are ready.",
+    reservationNote: "Unpaid ready-to-ship stock is reserved for 2 hours after order confirmation.",
+    unavailableWarning: "Some items in your bag are out of stock or inactive. Remove or reduce quantity to continue.",
+    addToBag: "ADD TO BAG",
+    addedToBag: "ADDED TO BAG",
+    trackOrder: "TRACK ORDER",
+  },
+  checkout: {
+    title: "GUEST CHECKOUT",
+    backToBag: "BACK TO BAG",
+    contactHeading: "1. CONTACT INFORMATION",
+    addressHeading: "2. SHIPPING ADDRESS (THAILAND)",
+    paymentHeading: "3. PAYMENT METHOD",
+    summaryHeading: "ORDER SUMMARY",
+    fullName: "Full Name *",
+    phone: "Phone Number *",
+    emailOptional: "Email (Optional)",
+    addressLine: "Address Line (House No., Building, Soi, Road) *",
+    subdistrict: "Subdistrict (Khwaeng / Tambon) *",
+    district: "District (Khet / Amphoe) *",
+    province: "Province *",
+    postalCode: "Postal Code (5 digits) *",
+    deliveryNote: "Delivery Note (Optional)",
+    orderNote: "Order Note (Optional)",
+    paymentMethodTitle: "Manual Bank Transfer / PromptPay QR",
+    paymentMethodDesc:
+      "Your order enters Awaiting Payment with stock reserved for 2 hours. Owner bank details, QR code, and private slip verification activate in Phase 4.",
+    acceptPolicies:
+      "I acknowledge the 2-hour stock reservation rule, mixed-cart ship-together policy, pre-order terms, and privacy notice.",
+    confirmOrder: "CONFIRM ORDER",
+    submitting: "CONFIRMING ORDER...",
+    serverTotalsNote: "Prices, stock, and totals are strictly recalculated on the server.",
+    stagingNotice: "PHASE 3 TEST MODE — Synthetic test orders only. Real payment details remain disabled until Phase 4 approval.",
+  },
+  order: {
+    confirmedTitle: "ORDER SUMMARY",
+    orderRefLabel: "ORDER REF",
+    copyLink: "COPY PRIVATE TRACKING LINK",
+    copied: "COPIED",
+    keepLinkWarning: "Save this private link to check order status and tracking updates.",
+    paymentStatusLabel: "PAYMENT STATUS",
+    fulfilmentStatusLabel: "FULFILMENT STATUS",
+    reservationUntilLabel: "Stock reservation expires at (UTC)",
+    expiredBanner:
+      "This order expired after the 2-hour unpaid reservation window. Reserved stock has been released and the order is cancelled.",
+    itemsHeading: "ORDER ITEMS (IMMUTABLE SNAPSHOT)",
+    shippingToHeading: "SHIPPING DETAILS",
+    paymentNextStepHeading: "PAYMENT INSTRUCTIONS & SLIP UPLOAD",
+    paymentPhase4Placeholder:
+      "Phase 3 Test Mode: Authentic SOWESS BKK bank account details, PromptPay QR image, and private payment slip upload will be integrated in Phase 4 after owner approval. Never send real money during staging tests.",
+    notFoundTitle: "ORDER NOT FOUND OR INVALID TOKEN",
+    notFoundBody:
+      "Please check both your non-sequential order reference (SW-XXXXXXXX) and private access token.",
+    trackTitle: "TRACK GUEST ORDER",
+    trackSubtitle: "Enter your order reference and private access token from your order confirmation.",
+    orderRefPlaceholder: "SW-XXXXXXXX",
+    tokenLabel: "Private Access Token",
+    tokenPlaceholder: "Paste your 64-character private token",
+    trackSubmit: "VIEW ORDER STATUS",
+    paymentStatuses: {
+      awaiting_payment: "Awaiting Payment",
+      payment_review: "Payment Under Review",
+      paid: "Paid",
+      needs_review: "Needs Additional Review",
+      rejected: "Payment Rejected",
+      refunded: "Refunded",
+    },
+    fulfilmentStatuses: {
+      unfulfilled: "Unfulfilled",
+      processing: "Preparing Order",
+      partially_fulfilled: "Partially Fulfilled",
+      shipped: "Shipped",
+      completed: "Completed",
+      cancelled: "Cancelled",
+    },
+  },
 };
 
 const TH: Dictionary = {
@@ -312,6 +472,95 @@ const TH: Dictionary = {
   },
   policyPlaceholderNotice:
     "ข้อความร่าง Placeholder — นโยบายทางกฎหมายและเงื่อนไขร้านค้าภาษาไทย/อังกฤษต้องได้รับและตรวจสอบโดยเจ้าของแบรนด์ SOWESS BKK ก่อนเปิดขายจริงใน Phase 6",
+  cart: {
+    title: "ตะกร้าสินค้า",
+    emptyTitle: "ยังไม่มีสินค้าในตะกร้า",
+    emptySub: "เลือกชมสินค้าพร้อมส่งหรือคอลเลกชันพรีออเดอร์ของ SOWESS BKK",
+    continueShopping: "เลือกซื้อสินค้าต่อ",
+    viewBag: "ดูตะกร้าทั้งหมด",
+    proceedCheckout: "ดำเนินการสั่งซื้อ",
+    subtotal: "ยอดรวมสินค้า",
+    shipping: "ค่าจัดส่ง",
+    shippingTbd: "THB 0 (เจ้าของร้านตั้งค่าอัตราค่าส่งได้ในหน้าแอดมิน)",
+    grandTotal: "ยอดรวมสุทธิ",
+    remove: "ลบ",
+    mixedNoticeTitle: "ตะกร้าผสม — จัดส่งพร้อมกัน",
+    mixedNoticeBody:
+      "ออเดอร์นี้มีสินค้าพรีออเดอร์ สินค้าทั้งหมดจะจัดส่งพร้อมกันเมื่อสินค้าพรีออเดอร์พร้อมส่ง",
+    reservationNote: "ระบบจะจองสต็อกสินค้าพร้อมส่งไว้ให้ 2 ชั่วโมงหลังยืนยันคำสั่งซื้อ",
+    unavailableWarning: "มีสินค้าบางรายการในตะกร้าหมดสต็อกหรือไม่พร้อมขาย กรุณาลบหรือลดจำนวนก่อนดำเนินการต่อ",
+    addToBag: "เพิ่มลงตะกร้า",
+    addedToBag: "เพิ่มลงตะกร้าแล้ว",
+    trackOrder: "ติดตามออเดอร์",
+  },
+  checkout: {
+    title: "สั่งซื้อสินค้า (Guest Checkout)",
+    backToBag: "กลับไปที่ตะกร้า",
+    contactHeading: "1. ข้อมูลติดต่อ",
+    addressHeading: "2. ที่อยู่จัดส่ง (ประเทศไทย)",
+    paymentHeading: "3. วิธีชำระเงิน",
+    summaryHeading: "สรุปคำสั่งซื้อ",
+    fullName: "ชื่อ-นามสกุล *",
+    phone: "เบอร์โทรศัพท์ *",
+    emailOptional: "อีเมล (ไม่บังคับ)",
+    addressLine: "ที่อยู่ (บ้านเลขที่ อาคาร ซอย ถนน) *",
+    subdistrict: "แขวง / ตำบล *",
+    district: "เขต / อำเภอ *",
+    province: "จังหวัด *",
+    postalCode: "รหัสไปรษณีย์ (5 หลัก) *",
+    deliveryNote: "หมายเหตุถึงผู้จัดส่ง (ไม่บังคับ)",
+    orderNote: "หมายเหตุคำสั่งซื้อ (ไม่บังคับ)",
+    paymentMethodTitle: "โอนเงินผ่านธนาคาร / PromptPay QR (ตรวจสลิปโดยแอดมิน)",
+    paymentMethodDesc:
+      "ออเดอร์จะเข้าสู่สถานะรอชำระเงินพร้อมจองสต็อกให้ 2 ชั่วโมง ข้อมูลบัญชี/QR จริงของร้านและการอัปโหลดสลิปส่วนตัวจะเปิดใช้งานใน Phase 4",
+    acceptPolicies:
+      "รับทราบเงื่อนไขการจองสต็อก 2 ชั่วโมง กติกาตะกร้าผสมส่งพร้อมกัน เงื่อนไขพรีออเดอร์ และประกาศความเป็นส่วนตัว (PDPA)",
+    confirmOrder: "ยืนยันคำสั่งซื้อ",
+    submitting: "กำลังสร้างคำสั่งซื้อ...",
+    serverTotalsNote: "ราคา สต็อก และยอดสุทธิถูกตรวจสอบและคำนวณใหม่ฝั่งเซิร์ฟเวอร์ทุกครั้ง",
+    stagingNotice: "โหมดทดสอบ Phase 3 — สำหรับทดสอบคำสั่งซื้อจำลองเท่านั้น ยังไม่เปิดใช้บัญชีรับเงินจริงจนกว่าจะอนุมัติ Phase 4",
+  },
+  order: {
+    confirmedTitle: "รายละเอียดคำสั่งซื้อ",
+    orderRefLabel: "เลขออเดอร์",
+    copyLink: "คัดลอกลิงก์ติดตามส่วนตัว",
+    copied: "คัดลอกแล้ว",
+    keepLinkWarning: "เก็บรักษาลิงก์ส่วนตัวนี้ไว้สำหรับตรวจสอบสถานะคำสั่งซื้อและเลขพัสดุ",
+    paymentStatusLabel: "สถานะการชำระเงิน",
+    fulfilmentStatusLabel: "สถานะการจัดส่ง",
+    reservationUntilLabel: "หมดเวลาจองสต็อก (UTC)",
+    expiredBanner:
+      "คำสั่งซื้อนี้หมดเวลาชำระเงินภายใน 2 ชั่วโมงแล้ว ระบบได้คืนสต็อกและยกเลิกคำสั่งซื้อเรียบร้อย",
+    itemsHeading: "รายการสินค้า (บันทึก Snapshot ณ เวลาสั่งซื้อ)",
+    shippingToHeading: "ข้อมูลการจัดส่ง",
+    paymentNextStepHeading: "ข้อมูลการชำระเงินและแนบสลิป",
+    paymentPhase4Placeholder:
+      "โหมดทดสอบ Phase 3: ข้อมูลบัญชีธนาคารจริง PromptPay QR ของ SOWESS BKK และระบบอัปโหลดสลิปส่วนตัวจะเชื่อมต่อใน Phase 4 หลังเจ้าของอนุมัติ ห้ามโอนเงินจริงในขั้นตอนทดสอบ",
+    notFoundTitle: "ไม่พบคำสั่งซื้อ หรือโทเค็นไม่ถูกต้อง",
+    notFoundBody: "กรุณาตรวจสอบเลขออเดอร์ (SW-XXXXXXXX) และโทเค็นส่วนตัวให้ถูกต้อง",
+    trackTitle: "ติดตามคำสั่งซื้อ (Guest)",
+    trackSubtitle: "กรอกเลขออเดอร์และโทเค็นส่วนตัวจากหน้ายืนยันคำสั่งซื้อ",
+    orderRefPlaceholder: "SW-XXXXXXXX",
+    tokenLabel: "โทเค็นส่วนตัว (Access Token)",
+    tokenPlaceholder: "วางโทเค็นความยาว 64 ตัวอักษร",
+    trackSubmit: "ตรวจสอบสถานะออเดอร์",
+    paymentStatuses: {
+      awaiting_payment: "รอชำระเงิน",
+      payment_review: "รอตรวจสอบการชำระเงิน",
+      paid: "ชำระเงินแล้ว",
+      needs_review: "ต้องการข้อมูลตรวจสอบเพิ่มเติม",
+      rejected: "การชำระเงินไม่ผ่านการตรวจสอบ",
+      refunded: "คืนเงินแล้ว",
+    },
+    fulfilmentStatuses: {
+      unfulfilled: "ยังไม่จัดส่ง",
+      processing: "กำลังเตรียมจัดส่ง",
+      partially_fulfilled: "จัดส่งบางส่วน",
+      shipped: "จัดส่งแล้ว",
+      completed: "สำเร็จ",
+      cancelled: "ยกเลิกแล้ว",
+    },
+  },
 };
 
 export function getDictionary(locale: Locale): Dictionary {

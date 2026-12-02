@@ -1,0 +1,75 @@
+import { NextResponse } from "next/server";
+import { guestCheckoutSchema } from "@/lib/validation/checkout";
+import { createGuestOrderAtomic } from "@/lib/db/orders";
+import { consumeRateLimit } from "@/lib/security/rate-limit";
+
+function getClientIp(request: Request): string {
+  return (
+    request.headers.get("cf-connecting-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "local"
+  );
+}
+
+export async function POST(request: Request) {
+  const ip = getClientIp(request);
+  const limit = consumeRateLimit(`checkout:${ip}`, 15, 10 * 60 * 1000);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      {
+        error: `Too many checkout attempts. Please retry in ${limit.retryAfterSec} seconds.`,
+        code: "RATE_LIMITED",
+      },
+      { status: 429 }
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const parsed = guestCheckoutSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Invalid checkout form data" },
+      { status: 400 }
+    );
+  }
+
+  const res = await createGuestOrderAtomic({
+    idempotencyKey: parsed.data.idempotencyKey,
+    locale: parsed.data.locale,
+    items: parsed.data.items,
+    customer_name: parsed.data.customer_name,
+    customer_phone: parsed.data.customer_phone,
+    customer_email: parsed.data.customer_email,
+    shipping_address_line: parsed.data.shipping_address_line,
+    subdistrict: parsed.data.subdistrict,
+    district: parsed.data.district,
+    province: parsed.data.province,
+    postal_code: parsed.data.postal_code,
+    delivery_note: parsed.data.delivery_note,
+    order_note: parsed.data.order_note,
+  });
+
+  if (!res.ok) {
+    return NextResponse.json(
+      { error: res.message, code: res.code, failedSku: res.failedSku },
+      { status: 409 }
+    );
+  }
+
+  return NextResponse.json(
+    {
+      orderRef: res.orderRef,
+      guestToken: res.guestToken,
+      idempotentHit: res.idempotentHit,
+      grandTotalSatang: res.order.grand_total_satang,
+      reservationExpiresAt: res.order.reservation_expires_at,
+    },
+    { status: res.idempotentHit ? 200 : 201 }
+  );
+}

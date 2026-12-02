@@ -25,6 +25,12 @@ export async function AdminShell({ children }: { children: React.ReactNode }) {
                 <Link href="/admin/products" className="text-[#FAFAFA]/85 hover:text-white">
                   Products
                 </Link>
+                <Link href="/admin/orders" className="text-[#FAFAFA]/85 hover:text-white">
+                  Orders
+                </Link>
+                <Link href="/admin/settings" className="text-[#FAFAFA]/85 hover:text-white">
+                  Settings
+                </Link>
                 <Link href="/th" className="text-[#A3A3A3] hover:text-white">
                   View Storefront
                 </Link>

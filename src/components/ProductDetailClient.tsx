@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Ruler, X } from "lucide-react";
 import { formatThb } from "@/lib/money";
+import { useCart } from "@/components/CartContext";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import type { ProductVariantRow, ProductWithDetails } from "@/lib/db/catalogue";
 
@@ -24,6 +25,8 @@ function variantPreorderOpen(v: ProductVariantRow): boolean {
 
 export function ProductDetailClient({ product, locale }: ProductDetailClientProps) {
   const dict = getDictionary(locale);
+  const { addItem } = useCart();
+  const [justAdded, setJustAdded] = useState(false);
   const activeVariants = useMemo(
     () => product.variants.filter((v) => v.is_active === 1),
     [product.variants]
@@ -334,22 +337,32 @@ export function ProductDetailClient({ product, locale }: ProductDetailClientProp
               </div>
             )}
 
-            {/* Phase 2 Action Button (Honest Scope Boundary — Cart/Checkout unlocks in Phase 3) */}
+            {/* Real Phase 3 Add to Bag CTA */}
             <div className="space-y-2.5">
               <button
                 type="button"
-                disabled
-                className={`w-full min-h-[52px] px-6 font-mono-archival text-[11px] font-medium tracking-[0.14em] uppercase ${
-                  isSoldOut
+                disabled={isSoldOut || !selectedVariant}
+                onClick={() => {
+                  if (!selectedVariant || isSoldOut) return;
+                  addItem(selectedVariant.id, 1);
+                  setJustAdded(true);
+                  setTimeout(() => setJustAdded(false), 1600);
+                }}
+                className={`w-full min-h-[52px] px-6 font-mono-archival text-[11px] font-medium tracking-[0.14em] uppercase transition-colors ${
+                  isSoldOut || !selectedVariant
                     ? "bg-[#ECEBE8] text-[#6E6E6E] cursor-not-allowed"
-                    : "bg-[#0A0A0A]/85 text-[#FAFAFA] cursor-not-allowed"
+                    : "bg-[#0A0A0A] text-[#FAFAFA] hover:bg-[#222222]"
                 }`}
               >
-                {isSoldOut ? dict.pdp.soldOutBtn : dict.pdp.addToBagPhase2}
+                {isSoldOut
+                  ? dict.pdp.soldOutBtn
+                  : justAdded
+                    ? dict.cart.addedToBag
+                    : dict.cart.addToBag}
               </button>
               {!isSoldOut && (
                 <p className="text-[11px] leading-relaxed text-[#595959]">
-                  {dict.pdp.addToBagPhase2Note}
+                  {dict.pdp.reservationRule} {dict.pdp.mixedCartRule}
                 </p>
               )}
             </div>

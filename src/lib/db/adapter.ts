@@ -20,6 +20,11 @@ export interface DbAdapter {
   get<T = Record<string, unknown>>(sql: string, params?: SqlValue[]): Promise<T | null>;
   run(sql: string, params?: SqlValue[]): Promise<{ changes: number }>;
   exec(sql: string): Promise<void>;
+  /**
+   * Serializes multi-statement atomic operations (BEGIN IMMEDIATE on local SQLite,
+   * serialized conditional updates with compensation rollback on D1).
+   */
+  withTransaction<T>(fn: (tx: DbAdapter) => Promise<T>): Promise<T>;
 }
 
 interface D1PreparedStatementLike {
@@ -65,8 +70,34 @@ class LocalSqliteAdapter implements DbAdapter {
     return { changes: Number(res.changes ?? 0) };
   }
 
+  private txQueue: Promise<unknown> = Promise.resolve();
+
   async exec(sql: string): Promise<void> {
     this.db.exec(sql);
+  }
+
+  async withTransaction<T>(fn: (tx: DbAdapter) => Promise<T>): Promise<T> {
+    let release!: () => void;
+    const prev = this.txQueue;
+    this.txQueue = new Promise<void>((r) => {
+      release = r;
+    });
+    await prev;
+    this.db.exec("BEGIN IMMEDIATE;");
+    try {
+      const result = await fn(this);
+      this.db.exec("COMMIT;");
+      return result;
+    } catch (err) {
+      try {
+        this.db.exec("ROLLBACK;");
+      } catch {
+        // already rolled back
+      }
+      throw err;
+    } finally {
+      release();
+    }
   }
 }
 
@@ -104,6 +135,12 @@ class CloudflareD1Adapter implements DbAdapter {
     for (const stmt of statements) {
       await this.d1.prepare(stmt).run();
     }
+  }
+
+  async withTransaction<T>(fn: (tx: DbAdapter) => Promise<T>): Promise<T> {
+    // D1 enforces atomic per-statement conditional UPDATEs; checkout engine also
+    // applies explicit compensation rollback if a multi-item reservation partially fails.
+    return fn(this);
   }
 }
 

@@ -1,0 +1,62 @@
+"use client";
+
+import React, { useActionState } from "react";
+import { updateShippingSettingsAction, type ActionState } from "@/app/admin/actions";
+
+const initialState: ActionState = {};
+
+export function AdminShippingSettingsForm({
+  currentThb,
+  configured,
+}: {
+  currentThb: string;
+  configured: boolean;
+}) {
+  const [state, formAction, pending] = useActionState(updateShippingSettingsAction, initialState);
+
+  return (
+    <form action={formAction} className="space-y-4 border border-[#E2E1DD] bg-white p-6 max-w-lg">
+      <div>
+        <h2 className="font-display text-base font-semibold uppercase tracking-[0.04em]">
+          Flat Shipping Rate (THB)
+        </h2>
+        <p className="mt-1 text-xs text-[#595959]">
+          {configured
+            ? "Server uses this exact flat rate in integer satang for all guest checkouts."
+            : "Not configured yet (currently 0 THB). Set your official delivery fee here — no delivery fee is ever guessed by the system."}
+        </p>
+      </div>
+
+      {state.error && (
+        <div role="alert" className="border border-[#8F2D2D] bg-[#F9F2F2] p-3 text-xs text-[#8F2D2D]">
+          {state.error}
+        </div>
+      )}
+      {state.success && (
+        <div role="status" className="border border-[#244D36] bg-[#F1F6F3] p-3 text-xs text-[#244D36]">
+          {state.success}
+        </div>
+      )}
+
+      <div>
+        <label className="block font-mono-archival text-[11px] uppercase text-[#595959]">
+          Flat Rate (THB, e.g. 0 or 50 or 60.00)
+        </label>
+        <input
+          name="shipping_flat_rate_thb"
+          required
+          defaultValue={currentThb}
+          className="mt-1.5 h-10 w-full border border-[#E2E1DD] px-3 text-sm tabular-price"
+        />
+      </div>
+
+      <button
+        type="submit"
+        disabled={pending}
+        className="h-10 bg-[#0A0A0A] px-5 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#FAFAFA] hover:bg-[#222222]"
+      >
+        {pending ? "SAVING..." : "SAVE SHIPPING RATE"}
+      </button>
+    </form>
+  );
+}
