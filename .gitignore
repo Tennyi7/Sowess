@@ -1,0 +1,37 @@
+# Environment & Secrets (NEVER commit real secrets)
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+
+# Dependencies & Build Artifacts
+node_modules/
+.next/
+.open-next/
+.wrangler/
+dist/
+build/
+out/
+coverage/
+
+# Local Databases, Backups & Private Uploads
+.local-data/
+*.sqlite
+*.sqlite3
+*.db
+*.sql
+backups/
+uploads/
+private-assets/
+
+# Temporary Spike / Scratch Files
+_spike/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+.vscode/settings.json

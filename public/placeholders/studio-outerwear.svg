@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" fill="none">
+  <rect width="600" height="800" fill="#ECEBE8"/>
+  <rect x="28" y="28" width="544" height="744" stroke="#D5D4D0" stroke-width="1"/>
+  <path d="M165 235 L235 190 L365 190 L435 235 L485 385 L430 400 L405 320 L405 605 L195 605 L195 320 L170 400 L115 385 Z" fill="#DFDDD8" stroke="#B6B4AE" stroke-width="1.5"/>
+  <line x1="300" y1="205" x2="300" y2="605" stroke="#B6B4AE" stroke-width="1.5"/>
+  <text x="300" y="410" text-anchor="middle" fill="#595959" font-family="monospace" font-size="12" letter-spacing="3">OUTERWEAR SILHOUETTE</text>
+  <text x="48" y="748" fill="#737373" font-family="monospace" font-size="11" letter-spacing="2">SYNTHETIC SAMPLE // 3:4</text>
+</svg>

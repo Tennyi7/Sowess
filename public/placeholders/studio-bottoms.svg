@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" fill="none">
+  <rect width="600" height="800" fill="#F2F1ED"/>
+  <rect x="28" y="28" width="544" height="744" stroke="#DDDCDA" stroke-width="1"/>
+  <path d="M210 185 L390 185 L425 630 L325 630 L300 355 L275 630 L175 630 Z" fill="#E3E2DD" stroke="#BDBBB5" stroke-width="1.5"/>
+  <text x="300" y="305" text-anchor="middle" fill="#595959" font-family="monospace" font-size="12" letter-spacing="3">WIDE TROUSER 3:4</text>
+  <text x="48" y="748" fill="#737373" font-family="monospace" font-size="11" letter-spacing="2">SYNTHETIC SAMPLE // BOTTOMS</text>
+</svg>

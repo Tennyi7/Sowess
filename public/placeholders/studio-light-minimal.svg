@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" fill="none">
+  <rect width="600" height="800" fill="#F7F6F3"/>
+  <rect x="28" y="28" width="544" height="744" stroke="#E2E1DD" stroke-width="1"/>
+  <path d="M170 230 L240 198 L360 198 L430 230 L495 430 L445 445 L400 325 L400 600 L200 600 L200 325 L155 445 L105 430 Z" fill="#EAE9E4" stroke="#C7C5BE" stroke-width="1.5"/>
+  <text x="300" y="405" text-anchor="middle" fill="#595959" font-family="monospace" font-size="12" letter-spacing="3">ARCHIVE TOP 3:4</text>
+  <text x="48" y="748" fill="#737373" font-family="monospace" font-size="11" letter-spacing="2">SYNTHETIC SAMPLE // LIGHT</text>
+</svg>

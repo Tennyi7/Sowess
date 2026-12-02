@@ -1,0 +1,301 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import {
+  authenticateAdmin,
+  checkLoginRateLimit,
+  clearLoginRateLimit,
+  createInitialOwnerAdmin,
+  recordFailedLoginAttempt,
+  requireAdminPermission,
+  revokeCurrentAdminSession,
+  setAdminSessionCookie,
+} from "@/lib/auth/admin-auth";
+import {
+  archiveProductAdmin,
+  createProductAdmin,
+  createVariantAdmin,
+  updateProductAdmin,
+  updateVariantStockAndPriceAdmin,
+} from "@/lib/db/catalogue";
+import { parseThbToSatang } from "@/lib/money";
+import {
+  adminLoginSchema,
+  adminSetupSchema,
+  productFormSchema,
+  variantFormSchema,
+} from "@/lib/validation/catalogue";
+
+export interface ActionState {
+  error?: string;
+  success?: string;
+}
+
+export async function setupInitialOwnerAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const parsed = adminSetupSchema.safeParse({
+    email: formData.get("email"),
+    display_name: formData.get("display_name"),
+    password: formData.get("password"),
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  try {
+    await createInitialOwnerAdmin({
+      email: parsed.data.email,
+      displayName: parsed.data.display_name,
+      password: parsed.data.password,
+    });
+    const auth = await authenticateAdmin(parsed.data.email, parsed.data.password);
+    if (auth) {
+      await setAdminSessionCookie(auth.sessionToken);
+    }
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to initialize owner admin" };
+  }
+
+  redirect("/admin");
+}
+
+export async function adminLoginAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const parsed = adminLoginSchema.safeParse({
+    email: formData.get("email"),
+    password: formData.get("password"),
+  });
+
+  if (!parsed.success) {
+    return { error: "Invalid email or password format." };
+  }
+
+  const rateKey = parsed.data.email.toLowerCase();
+  const limit = checkLoginRateLimit(rateKey);
+  if (!limit.allowed) {
+    return { error: `Too many login attempts. Try again in ${limit.retryAfterSec} seconds.` };
+  }
+
+  const result = await authenticateAdmin(parsed.data.email, parsed.data.password);
+  if (!result) {
+    recordFailedLoginAttempt(rateKey);
+    return { error: "Invalid email or password." };
+  }
+
+  clearLoginRateLimit(rateKey);
+  await setAdminSessionCookie(result.sessionToken);
+  redirect("/admin");
+}
+
+export async function adminLogoutAction(): Promise<void> {
+  await revokeCurrentAdminSession();
+  redirect("/admin/login");
+}
+
+export async function createProductAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  let admin;
+  try {
+    admin = await requireAdminPermission("products:write");
+  } catch {
+    return { error: "Unauthorized. Please sign in as an authorized admin." };
+  }
+
+  const parsed = productFormSchema.safeParse({
+    slug: formData.get("slug"),
+    title_th: formData.get("title_th"),
+    title_en: formData.get("title_en"),
+    description_th: formData.get("description_th"),
+    description_en: formData.get("description_en"),
+    category_slug: formData.get("category_slug"),
+    collection_slug: formData.get("collection_slug"),
+    size_guide_th: formData.get("size_guide_th") ?? "",
+    size_guide_en: formData.get("size_guide_en") ?? "",
+    seo_title_th: formData.get("seo_title_th") ?? "",
+    seo_title_en: formData.get("seo_title_en") ?? "",
+    seo_desc_th: formData.get("seo_desc_th") ?? "",
+    seo_desc_en: formData.get("seo_desc_en") ?? "",
+    status: formData.get("status"),
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid product data" };
+  }
+
+  let newId: string;
+  try {
+    newId = await createProductAdmin(admin.id, parsed.data);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to create product" };
+  }
+
+  revalidatePath("/th");
+  revalidatePath("/en");
+  revalidatePath("/th/shop");
+  revalidatePath("/en/shop");
+  revalidatePath("/admin/products");
+  redirect(`/admin/products/${newId}`);
+}
+
+export async function updateProductAction(
+  productId: string,
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  let admin;
+  try {
+    admin = await requireAdminPermission("products:write");
+  } catch {
+    return { error: "Unauthorized." };
+  }
+
+  const parsed = productFormSchema.safeParse({
+    slug: formData.get("slug"),
+    title_th: formData.get("title_th"),
+    title_en: formData.get("title_en"),
+    description_th: formData.get("description_th"),
+    description_en: formData.get("description_en"),
+    category_slug: formData.get("category_slug"),
+    collection_slug: formData.get("collection_slug"),
+    size_guide_th: formData.get("size_guide_th") ?? "",
+    size_guide_en: formData.get("size_guide_en") ?? "",
+    seo_title_th: formData.get("seo_title_th") ?? "",
+    seo_title_en: formData.get("seo_title_en") ?? "",
+    seo_desc_th: formData.get("seo_desc_th") ?? "",
+    seo_desc_en: formData.get("seo_desc_en") ?? "",
+    status: formData.get("status"),
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid product data" };
+  }
+
+  try {
+    await updateProductAdmin(admin.id, productId, parsed.data);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to update product" };
+  }
+
+  revalidatePath("/th");
+  revalidatePath("/en");
+  revalidatePath("/th/shop");
+  revalidatePath("/en/shop");
+  revalidatePath(`/admin/products/${productId}`);
+  return { success: "Product updated and recorded in audit log." };
+}
+
+export async function archiveProductAction(formData: FormData): Promise<void> {
+  const admin = await requireAdminPermission("products:write");
+  const productId = String(formData.get("product_id") ?? "");
+  if (!productId) return;
+  await archiveProductAdmin(admin.id, productId);
+  revalidatePath("/th");
+  revalidatePath("/en");
+  revalidatePath("/th/shop");
+  revalidatePath("/en/shop");
+  revalidatePath("/admin/products");
+}
+
+export async function createVariantAction(
+  productId: string,
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  let admin;
+  try {
+    admin = await requireAdminPermission("products:write");
+  } catch {
+    return { error: "Unauthorized." };
+  }
+
+  const parsed = variantFormSchema.safeParse({
+    sku: formData.get("sku"),
+    color_th: formData.get("color_th"),
+    color_en: formData.get("color_en"),
+    size: formData.get("size"),
+    price_thb: formData.get("price_thb"),
+    compare_at_thb: formData.get("compare_at_thb") ?? "",
+    ready_stock_qty: formData.get("ready_stock_qty") ?? 0,
+    preorder_enabled: formData.get("preorder_enabled") === "on",
+    preorder_cap_qty: formData.get("preorder_cap_qty") ?? "",
+    preorder_eta_th: formData.get("preorder_eta_th") ?? "",
+    preorder_eta_en: formData.get("preorder_eta_en") ?? "",
+    preorder_terms_th: formData.get("preorder_terms_th") ?? "",
+    preorder_terms_en: formData.get("preorder_terms_en") ?? "",
+    is_active: formData.get("is_active") !== "off",
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid variant data" };
+  }
+
+  try {
+    const priceSatang = parseThbToSatang(parsed.data.price_thb);
+    const compareSatang = parsed.data.compare_at_thb
+      ? parseThbToSatang(parsed.data.compare_at_thb)
+      : null;
+
+    await createVariantAdmin(admin.id, productId, {
+      sku: parsed.data.sku,
+      color_th: parsed.data.color_th,
+      color_en: parsed.data.color_en,
+      size: parsed.data.size,
+      price_satang: priceSatang,
+      compare_at_satang: compareSatang,
+      ready_stock_qty: parsed.data.ready_stock_qty,
+      preorder_enabled: parsed.data.preorder_enabled ? 1 : 0,
+      preorder_cap_qty: parsed.data.preorder_cap_qty,
+      preorder_eta_th: parsed.data.preorder_eta_th,
+      preorder_eta_en: parsed.data.preorder_eta_en,
+      preorder_terms_th: parsed.data.preorder_terms_th,
+      preorder_terms_en: parsed.data.preorder_terms_en,
+      is_active: parsed.data.is_active ? 1 : 0,
+    });
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to add variant" };
+  }
+
+  revalidatePath("/th/shop");
+  revalidatePath("/en/shop");
+  revalidatePath(`/admin/products/${productId}`);
+  return { success: "Variant created and recorded in audit log." };
+}
+
+export async function updateVariantQuickAction(formData: FormData): Promise<void> {
+  const admin = await requireAdminPermission("inventory:adjust");
+  const variantId = String(formData.get("variant_id") ?? "");
+  const productId = String(formData.get("product_id") ?? "");
+  const priceThb = String(formData.get("price_thb") ?? "");
+  const readyStock = Number.parseInt(String(formData.get("ready_stock_qty") ?? "0"), 10);
+  const preorderEnabled = formData.get("preorder_enabled") === "on" ? 1 : 0;
+  const capRaw = String(formData.get("preorder_cap_qty") ?? "").trim();
+  const capQty = capRaw === "" ? null : Number.parseInt(capRaw, 10);
+  const etaTh = String(formData.get("preorder_eta_th") ?? "").trim();
+  const etaEn = String(formData.get("preorder_eta_en") ?? "").trim();
+  const isActive = formData.get("is_active") === "on" ? 1 : 0;
+
+  if (!variantId || !productId) return;
+  const priceSatang = parseThbToSatang(priceThb);
+
+  await updateVariantStockAndPriceAdmin(admin.id, variantId, {
+    price_satang: priceSatang,
+    ready_stock_qty: Math.max(0, Number.isFinite(readyStock) ? readyStock : 0),
+    preorder_enabled: preorderEnabled,
+    preorder_cap_qty: capQty !== null && Number.isFinite(capQty) ? Math.max(0, capQty) : null,
+    preorder_eta_th: etaTh,
+    preorder_eta_en: etaEn,
+    is_active: isActive,
+  });
+
+  revalidatePath("/th/shop");
+  revalidatePath("/en/shop");
+  revalidatePath(`/admin/products/${productId}`);
+}

@@ -1,0 +1,55 @@
+import React from "react";
+import Link from "next/link";
+import { adminLogoutAction } from "@/app/admin/actions";
+import { getCurrentAdmin } from "@/lib/auth/admin-auth";
+
+export async function AdminShell({ children }: { children: React.ReactNode }) {
+  const admin = await getCurrentAdmin();
+
+  return (
+    <div className="min-h-screen bg-[#F7F6F3] text-[#111111]">
+      <header className="border-b border-[#E2E1DD] bg-[#0A0A0A] text-[#FAFAFA]">
+        <div className="mx-auto flex h-14 max-w-[1360px] items-center justify-between px-4 sm:px-8">
+          <div className="flex items-center gap-6">
+            <Link
+              href="/admin"
+              className="font-display text-sm font-bold tracking-[0.2em] uppercase"
+            >
+              SOWESS BKK <span className="font-mono-archival text-[10px] text-[#A3A3A3]">ADMIN</span>
+            </Link>
+            {admin && (
+              <nav className="hidden sm:flex items-center gap-5 font-mono-archival text-[11px] tracking-[0.1em] uppercase">
+                <Link href="/admin" className="text-[#FAFAFA]/85 hover:text-white">
+                  Overview
+                </Link>
+                <Link href="/admin/products" className="text-[#FAFAFA]/85 hover:text-white">
+                  Products
+                </Link>
+                <Link href="/th" className="text-[#A3A3A3] hover:text-white">
+                  View Storefront
+                </Link>
+              </nav>
+            )}
+          </div>
+
+          {admin && (
+            <div className="flex items-center gap-4">
+              <span className="hidden md:inline font-mono-archival text-[11px] text-[#A3A3A3]">
+                {admin.displayName} ({admin.roleCode})
+              </span>
+              <form action={adminLogoutAction}>
+                <button
+                  type="submit"
+                  className="border border-white/30 px-3 py-1.5 font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#FAFAFA] hover:bg-white hover:text-[#0A0A0A] transition-colors"
+                >
+                  Sign Out
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
+      </header>
+      <main className="mx-auto max-w-[1360px] px-4 py-8 sm:px-8">{children}</main>
+    </div>
+  );
+}
