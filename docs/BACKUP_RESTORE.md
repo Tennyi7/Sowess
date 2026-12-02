@@ -19,7 +19,12 @@
    npx wrangler d1 export <DATABASE_NAME> --remote --output ./backups/d1-backup-YYYY-MM-DD.sql
    ```
 2. **D1 Time Travel (7 วันบน Free Tier):** ใช้กู้คืนกรณีฉุกเฉินระยะสั้นภายใน 7 วัน
-3. **CSV Export ผ่านหน้า Admin Dashboard (P0):** เจ้าของร้านสามารถกด Export ตารางสินค้าและคำสั่งซื้อเป็น CSV ได้ตลอดเวลาเพื่อเก็บสำรองแบบออฟไลน์ในเครื่องที่เข้ารหัส
+3. **CSV Export ผ่านหน้า Admin Dashboard (P0):** เจ้าของร้านสามารถกด Export ตารางสินค้า (`/api/admin/export/products`) และคำสั่งซื้อ (`/api/admin/export/orders`) เป็น CSV พร้อม UTF-8 BOM และป้องกัน CSV Formula Injection ได้ตลอดเวลา
+4. **Local Snapshot Backup & Restore Verification CLI:**
+   ```bash
+   npm run db:backup:local
+   ```
+   สคริปต์จะสร้างไฟล์สำรองใน `./backups/` (ถูกกันไว้ใน `.gitignore`) และทดสอบกู้คืนลงฐานข้อมูลใหม่พร้อมตรวจ `PRAGMA foreign_key_check` (`0` violations) ทันทีโดยอัตโนมัติ
 
 ### กรณีใช้ Supabase PostgreSQL (Option B2)
 - ใช้ `pg_dump` (หรือ Supabase CLI dump) สำรองเป็นไฟล์ SQL แบบสม่ำเสมอ เนื่องจากแผน Free ของ Supabase ไม่มี Automated Daily Backups ในตัว

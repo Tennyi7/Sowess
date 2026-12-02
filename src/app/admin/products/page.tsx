@@ -14,6 +14,15 @@ export default async function AdminProductsPage() {
   if (!exists) redirect("/admin/setup");
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin/login");
+  if (!admin.permissions.includes("products:write")) {
+    return (
+      <AdminShell>
+        <div className="border border-[#8F2D2D] bg-[#F9F2F2] p-6 text-sm text-[#8F2D2D]">
+          403 Forbidden — Missing <code>products:write</code> permission.
+        </div>
+      </AdminShell>
+    );
+  }
 
   const products = await listAdminProducts();
 
@@ -29,12 +38,22 @@ export default async function AdminProductsPage() {
               Products are soft-archived rather than hard-deleted to preserve future order history.
             </p>
           </div>
-          <Link
-            href="/admin/products/new"
-            className="inline-flex h-10 items-center bg-[#0A0A0A] px-5 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#FAFAFA] hover:bg-[#222222]"
-          >
-            + New Product
-          </Link>
+          <div className="flex items-center gap-2">
+            {admin.permissions.includes("data:export") && (
+              <a
+                href="/api/admin/export/products"
+                className="inline-flex h-10 items-center border border-[#111111] bg-white px-4 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#111111] hover:bg-[#ECEBE8]"
+              >
+                Export CSV
+              </a>
+            )}
+            <Link
+              href="/admin/products/new"
+              className="inline-flex h-10 items-center bg-[#0A0A0A] px-5 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#FAFAFA] hover:bg-[#222222]"
+            >
+              + New Product
+            </Link>
+          </div>
         </div>
 
         <div className="overflow-x-auto border border-[#E2E1DD] bg-white">

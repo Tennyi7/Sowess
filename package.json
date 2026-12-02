@@ -10,6 +10,7 @@
     "test": "vitest run",
     "db:migrate:local": "tsx scripts/migrate-local.ts",
     "db:seed:synthetic": "tsx scripts/seed-synthetic.ts",
+    "db:backup:local": "tsx scripts/backup-local.ts",
     "cf:build": "opennextjs-cloudflare build",
     "cf:dry-run": "wrangler deploy --dry-run --outdir .open-next/dry-run"
   },

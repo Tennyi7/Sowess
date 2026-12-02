@@ -348,3 +348,178 @@ export async function recordAuditLog(
     ]
   );
 }
+
+export const STAFF_ROLE_CODES = [
+  "owner",
+  "store_manager",
+  "order_fulfilment",
+  "catalogue_editor",
+] as const;
+export type AdminRoleCode = (typeof STAFF_ROLE_CODES)[number];
+
+export interface AdminUserSummary {
+  id: string;
+  email: string;
+  display_name: string;
+  role_code: AdminRoleCode;
+  role_name: string;
+  is_active: number;
+  last_login_at: string | null;
+  created_at: string;
+}
+
+export async function listAdminUsers(dbArg?: DbAdapter): Promise<AdminUserSummary[]> {
+  const db = dbArg ?? (await getDb());
+  return db.all<AdminUserSummary>(
+    `SELECT u.id, u.email, u.display_name, r.code as role_code, r.name as role_name,
+            u.is_active, u.last_login_at, u.created_at
+     FROM admin_users u
+     JOIN roles r ON r.id = u.role_id
+     ORDER BY u.created_at ASC`
+  );
+}
+
+export async function createStaffAdminUser(
+  actorAdminId: string,
+  input: { email: string; displayName: string; roleCode: AdminRoleCode; password: string },
+  dbArg?: DbAdapter
+): Promise<{ id: string; email: string; roleCode: AdminRoleCode }> {
+  const db = dbArg ?? (await getDb());
+  const role = await db.get<{ id: string; code: AdminRoleCode }>(
+    "SELECT id, code FROM roles WHERE code = ?",
+    [input.roleCode]
+  );
+  if (!role) throw new Error("Invalid role code");
+
+  const normalizedEmail = input.email.trim().toLowerCase();
+  const id = `adm-${generateRandomHex(8)}`;
+  const now = new Date().toISOString();
+  const passwordHash = await hashPassword(input.password);
+
+  await db.run(
+    `INSERT INTO admin_users (id, email, display_name, role_id, password_hash, is_active, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
+    [id, normalizedEmail, input.displayName.trim(), role.id, passwordHash, now, now]
+  );
+
+  await recordAuditLog(
+    {
+      actorType: "admin",
+      actorId: actorAdminId,
+      action: "ADMIN_USER_CREATED",
+      entityType: "admin_user",
+      entityId: id,
+      afterJson: JSON.stringify({ email: normalizedEmail, role: role.code }),
+    },
+    db
+  );
+
+  return { id, email: normalizedEmail, roleCode: role.code };
+}
+
+export async function setAdminUserActiveStatus(
+  actorAdminId: string,
+  targetAdminId: string,
+  isActive: boolean,
+  dbArg?: DbAdapter
+): Promise<void> {
+  const db = dbArg ?? (await getDb());
+  if (!isActive && actorAdminId === targetAdminId) {
+    throw new Error("You cannot deactivate your own active admin account.");
+  }
+
+  const target = await db.get<{ id: string; is_active: number; role_code: string }>(
+    `SELECT u.id, u.is_active, r.code as role_code
+     FROM admin_users u JOIN roles r ON r.id = u.role_id
+     WHERE u.id = ?`,
+    [targetAdminId]
+  );
+  if (!target) throw new Error("Admin user not found.");
+
+  if (!isActive && target.role_code === "owner") {
+    const activeOwners = await db.get<{ cnt: number }>(
+      `SELECT COUNT(*) as cnt FROM admin_users u
+       JOIN roles r ON r.id = u.role_id
+       WHERE r.code = 'owner' AND u.is_active = 1`
+    );
+    if ((activeOwners?.cnt ?? 0) <= 1) {
+      throw new Error("Cannot deactivate the last active Owner account.");
+    }
+  }
+
+  const now = new Date().toISOString();
+  await db.run("UPDATE admin_users SET is_active = ?, updated_at = ? WHERE id = ?", [
+    isActive ? 1 : 0,
+    now,
+    targetAdminId,
+  ]);
+
+  // Immediately revoke all sessions on deactivation
+  if (!isActive) {
+    await db.run("DELETE FROM admin_sessions WHERE admin_user_id = ?", [targetAdminId]);
+  }
+
+  await recordAuditLog(
+    {
+      actorType: "admin",
+      actorId: actorAdminId,
+      action: isActive ? "ADMIN_USER_ACTIVATED" : "ADMIN_USER_DEACTIVATED",
+      entityType: "admin_user",
+      entityId: targetAdminId,
+      beforeJson: JSON.stringify({ is_active: target.is_active }),
+      afterJson: JSON.stringify({ is_active: isActive ? 1 : 0 }),
+    },
+    db
+  );
+}
+
+export async function updateAdminUserRole(
+  actorAdminId: string,
+  targetAdminId: string,
+  newRoleCode: AdminRoleCode,
+  dbArg?: DbAdapter
+): Promise<void> {
+  const db = dbArg ?? (await getDb());
+  const target = await db.get<{ id: string; role_code: string; is_active: number }>(
+    `SELECT u.id, r.code as role_code, u.is_active
+     FROM admin_users u JOIN roles r ON r.id = u.role_id
+     WHERE u.id = ?`,
+    [targetAdminId]
+  );
+  if (!target) throw new Error("Admin user not found.");
+  if (target.role_code === newRoleCode) return;
+
+  if (target.role_code === "owner" && newRoleCode !== "owner") {
+    const activeOwners = await db.get<{ cnt: number }>(
+      `SELECT COUNT(*) as cnt FROM admin_users u
+       JOIN roles r ON r.id = u.role_id
+       WHERE r.code = 'owner' AND u.is_active = 1`
+    );
+    if ((activeOwners?.cnt ?? 0) <= 1) {
+      throw new Error("Cannot demote the last active Owner account.");
+    }
+  }
+
+  const role = await db.get<{ id: string }>("SELECT id FROM roles WHERE code = ?", [newRoleCode]);
+  if (!role) throw new Error("Invalid role.");
+
+  const now = new Date().toISOString();
+  await db.run("UPDATE admin_users SET role_id = ?, updated_at = ? WHERE id = ?", [
+    role.id,
+    now,
+    targetAdminId,
+  ]);
+
+  await recordAuditLog(
+    {
+      actorType: "admin",
+      actorId: actorAdminId,
+      action: "ADMIN_ROLE_CHANGED",
+      entityType: "admin_user",
+      entityId: targetAdminId,
+      beforeJson: JSON.stringify({ role: target.role_code }),
+      afterJson: JSON.stringify({ role: newRoleCode }),
+    },
+    db
+  );
+}

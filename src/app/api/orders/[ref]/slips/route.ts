@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
+import { isAllowedSameOrigin } from "@/lib/security/origin-guard";
 import { submitGuestPaymentSlip } from "@/lib/db/payments";
 
 function getClientIp(request: Request): string {
@@ -14,6 +15,9 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ ref: string }> }
 ) {
+  if (!isAllowedSameOrigin(request)) {
+    return NextResponse.json({ error: "Cross-origin upload blocked." }, { status: 403 });
+  }
   const { ref } = await context.params;
   const ip = getClientIp(request);
 

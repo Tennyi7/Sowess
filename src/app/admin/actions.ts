@@ -7,10 +7,15 @@ import {
   checkLoginRateLimit,
   clearLoginRateLimit,
   createInitialOwnerAdmin,
+  createStaffAdminUser,
   recordFailedLoginAttempt,
   requireAdminPermission,
   revokeCurrentAdminSession,
   setAdminSessionCookie,
+  setAdminUserActiveStatus,
+  STAFF_ROLE_CODES,
+  updateAdminUserRole,
+  type AdminRoleCode,
 } from "@/lib/auth/admin-auth";
 import {
   archiveProductAdmin,
@@ -500,4 +505,95 @@ export async function addOrderShipmentAction(
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${parsed.data.orderId}`);
   return { success: "Carrier & tracking number saved and audited." };
+}
+
+export async function createStaffAdminAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  let admin;
+  try {
+    admin = await requireAdminPermission("admins:manage");
+  } catch {
+    return { error: "Forbidden — Owner permission required." };
+  }
+
+  const parsed = adminSetupSchema.safeParse({
+    email: formData.get("email"),
+    display_name: formData.get("display_name"),
+    password: formData.get("password"),
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid staff admin details" };
+  }
+
+  const roleRaw = String(formData.get("role_code") ?? "");
+  if (!STAFF_ROLE_CODES.includes(roleRaw as AdminRoleCode)) {
+    return { error: "Invalid staff role." };
+  }
+
+  try {
+    await createStaffAdminUser(admin.id, {
+      email: parsed.data.email,
+      displayName: parsed.data.display_name,
+      roleCode: roleRaw as AdminRoleCode,
+      password: parsed.data.password,
+    });
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to create staff admin" };
+  }
+
+  revalidatePath("/admin/users");
+  return { success: "Staff admin account created and audited." };
+}
+
+export async function toggleAdminActiveAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  let admin;
+  try {
+    admin = await requireAdminPermission("admins:manage");
+  } catch {
+    return { error: "Forbidden." };
+  }
+
+  const targetId = String(formData.get("target_admin_id") ?? "");
+  const nextActive = String(formData.get("next_active") ?? "") === "1";
+
+  try {
+    await setAdminUserActiveStatus(admin.id, targetId, nextActive);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to update account status" };
+  }
+
+  revalidatePath("/admin/users");
+  return { success: nextActive ? "Admin reactivated." : "Admin deactivated and sessions revoked." };
+}
+
+export async function changeAdminRoleAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  let admin;
+  try {
+    admin = await requireAdminPermission("admins:manage");
+  } catch {
+    return { error: "Forbidden." };
+  }
+
+  const targetId = String(formData.get("target_admin_id") ?? "");
+  const roleRaw = String(formData.get("role_code") ?? "");
+  if (!STAFF_ROLE_CODES.includes(roleRaw as AdminRoleCode)) {
+    return { error: "Invalid role." };
+  }
+
+  try {
+    await updateAdminUserRole(admin.id, targetId, roleRaw as AdminRoleCode);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to change role" };
+  }
+
+  revalidatePath("/admin/users");
+  return { success: "Role updated and audited." };
 }

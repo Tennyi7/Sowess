@@ -1,6 +1,6 @@
 # SOWESS BKK — Fashion Brand E-commerce Website
 
-> **สถานะโปรเจกต์:** **Phase 4 — Manual Bank/QR Settings, Private Slip Upload/Review & Fulfilment Tracking เสร็จสิ้น รอเจ้าของแบรนด์ตรวจสอบและอนุมัติ (Local Only — บัญชีรับเงินจริงปิดอยู่เป็นค่าเริ่มต้น)**  
+> **สถานะโปรเจกต์:** **Phase 5 — Admin Hardening, Multi-Admin RBAC, CSV Export, Security Headers & Backup/Restore Verification เสร็จสิ้น รอเจ้าของแบรนด์ตรวจสอบและอนุมัติ (Local Only — บัญชีลูกค้าเลื่อนตามมติ D-05)**  
 > **แบรนด์:** **SOWESS BKK** — *"Sow the thought. Wear the truth."*  
 > **ทิศทางงานออกแบบ:** โครงสร้าง Minimal Luxury Streetwear ผสม Vintage / Retro / Underground + Distressed `SOWESS` Logo (ดู `docs/design/BRAND_GUIDELINES.md` และ `docs/DESIGN_DIRECTION.md`)  
 > **งบประมาณเป้าหมาย:** 0 THB (ใช้เฉพาะ Free Tier ที่อนุญาตเชิงพาณิชย์ และไม่มีค่าใช้จ่ายแอบแฝง)  

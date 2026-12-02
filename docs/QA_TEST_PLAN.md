@@ -75,3 +75,16 @@
 | 3 | **Next.js 16.4.6 Build (`npm run build`)** | Turbopack compile ผ่านใน `1.99s` ครบทั้ง **25 routes** (รวม `/admin/orders/[id]`, `/api/orders/[ref]/slips`, `/api/slips/[id]`, `/api/payment-qr`) | **PASS** |
 | 4 | **Live E2E HTTP Security (Phase 4)** | `/api/payment-qr` คืน `404` (ปิดรับเงินจริงเป็นค่าเริ่มต้น); อัปโหลด SVG ถูกปฏิเสธ `400`; อัปโหลด PNG จริงคืน `201 (status=payment_review)`; ขออ่านสลิปแบบไม่ยืนยันตัวตนคืน `403`; ขออ่านสลิปด้วย Guest Token ถูกต้องคืน `200` พร้อม `X-Content-Type-Options: nosniff` และ `Cache-Control: private, no-store, max-age=0` | **PASS** |
 | 5 | **OpenNext Cloudflare Build + Wrangler Dry-Run (Phase 4)** | สร้าง `.open-next/worker.js` สำเร็จ; **`Total Upload: 6413.58 KiB (6.26 MiB uncompressed) / gzip: 1320.92 KiB`** (ต่ำกว่าเพดาน 64 MiB ของ Workers Free มาก) | **PASS** |
+
+---
+
+## 6. บันทึกผลการทดสอบจริง — Phase 5 Admin Hardening, RBAC, CSV & Restore (2026-12-02)
+
+| # | ชุดการทดสอบ | ผลลัพธ์จริง | สถานะ |
+| :-: | :--- | :--- | :---: |
+| 1 | **TypeScript (`npm run typecheck`)** | `tsc --noEmit` ผ่าน 0 errors | **PASS** |
+| 2 | **Vitest (`npm test` — Phase 2 + 3 + 4 + 5)** | ผ่านครบ **18/18** (`tests/phase5.test.ts` 4/4 + `phase4` 4/4 + `phase3` 5/5 + `phase2` 5/5): ตรวจ RBAC ครบทุกบทบาท (`owner`, `store_manager`, `order_fulfilment`, `catalogue_editor`), ป้องกันการปิดหรือลดสิทธิ์ Owner คนสุดท้าย, ปิดบัญชีแล้วเพิกถอน Session ทันที, ป้องกัน CSV Formula Injection พร้อม UTF-8 BOM, ตรวจ Same-Origin CSRF และทดสอบ Export + Restore ครบทั้ง 13 ตาราง (`0 FK violations`) | **PASS** |
+| 3 | **Local Backup & Restore CLI (`npm run db:backup:local`)** | ส่งออก Snapshot จริง `29,650 bytes` และทดสอบกู้คืนลงฐานข้อมูลใหม่ครบ **49 แถว, `fk_violations=0`** | **PASS** |
+| 4 | **Next.js 16.4.6 Build (`npm run build`)** | Turbopack compile ผ่านใน `2.5s` ครบทั้ง **28 routes** (รวม `/admin/users`, `/api/admin/export/products`, `/api/admin/export/orders`) | **PASS** |
+| 5 | **Live HTTP Security Verification (Phase 5)** | `/th` คืน `200` พร้อม `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Content-Security-Policy`; CSV Export ไม่ล็อกอินคืน `401/401`; `/admin/users` คืน `307`; Cross-origin `POST /api/checkout` ถูกบล็อก `403` | **PASS** |
+| 6 | **OpenNext Cloudflare Build + Wrangler Dry-Run (Phase 5)** | สร้าง `.open-next/worker.js` สำเร็จ; **`Total Upload: 6503.69 KiB (6.35 MiB uncompressed) / gzip: 1332.44 KiB`** (ต่ำกว่าเพดาน 64 MiB ของ Workers Free มาก) | **PASS** |

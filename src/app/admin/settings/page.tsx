@@ -15,6 +15,15 @@ export default async function AdminSettingsPage() {
   if (!exists) redirect("/admin/setup");
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin/login");
+  if (!admin.permissions.includes("settings:payment_write")) {
+    return (
+      <AdminShell>
+        <div className="border border-[#8F2D2D] bg-[#F9F2F2] p-6 text-sm text-[#8F2D2D]">
+          403 Forbidden — Only an Owner Admin can modify store payment &amp; shipping settings.
+        </div>
+      </AdminShell>
+    );
+  }
 
   const [config, paymentConfig] = await Promise.all([
     getStoreCheckoutConfig(),

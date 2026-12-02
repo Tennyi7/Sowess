@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { guestCheckoutSchema } from "@/lib/validation/checkout";
 import { createGuestOrderAtomic } from "@/lib/db/orders";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
+import { isAllowedSameOrigin } from "@/lib/security/origin-guard";
 
 function getClientIp(request: Request): string {
   return (
@@ -12,6 +13,9 @@ function getClientIp(request: Request): string {
 }
 
 export async function POST(request: Request) {
+  if (!isAllowedSameOrigin(request)) {
+    return NextResponse.json({ error: "Cross-origin request blocked." }, { status: 403 });
+  }
   const ip = getClientIp(request);
   const limit = consumeRateLimit(`checkout:${ip}`, 15, 10 * 60 * 1000);
   if (!limit.allowed) {
