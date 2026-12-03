@@ -354,12 +354,16 @@ export async function getCustomerOrderByRef(
   );
   if (!order) return null;
 
-  const items = await db.all<OrderItemRow>(
-    "SELECT * FROM order_items WHERE order_id = ?",
-    [order.id]
-  );
-  const { submissions, shipments } = await getOrderPaymentsAndShipments(order.id, db);
-  return { order, items, submissions, shipments };
+  const [items, extras] = await Promise.all([
+    db.all<OrderItemRow>("SELECT * FROM order_items WHERE order_id = ?", [order.id]),
+    getOrderPaymentsAndShipments(order.id, db),
+  ]);
+  return {
+    order,
+    items,
+    submissions: extras.submissions,
+    shipments: extras.shipments,
+  };
 }
 
 /**

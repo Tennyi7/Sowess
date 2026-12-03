@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { INITIAL_CATALOGUE_SQL } from "@/lib/db/schema-sql";
+import { shouldSkipRuntimeD1Migration } from "@/lib/runtime-config";
 
 interface SqliteStatementLike {
   all(...params: SqlValue[]): unknown[];
@@ -232,7 +233,9 @@ export async function getDb(): Promise<DbAdapter> {
       if (env?.DB) {
         const d1Adapter = new CloudflareD1Adapter(env.DB);
         if (!initializedD1) {
-          await applyMigrationsAndBaseRoles(d1Adapter);
+          if (!shouldSkipRuntimeD1Migration()) {
+            await applyMigrationsAndBaseRoles(d1Adapter);
+          }
           initializedD1 = true;
         }
         return d1Adapter;

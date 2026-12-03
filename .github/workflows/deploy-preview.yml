@@ -95,9 +95,11 @@ jobs:
             npx wrangler deploy \
               --var "SHOW_STAGING_BANNER:true" \
               --var "IS_SYNTHETIC_ORDERS:true" \
+              --var "SKIP_RUNTIME_D1_MIGRATION:true" \
               --var "APP_BASE_URL:${EFFECTIVE_BASE_URL}"
           else
             npx wrangler deploy \
               --var "SHOW_STAGING_BANNER:true" \
-              --var "IS_SYNTHETIC_ORDERS:true"
+              --var "IS_SYNTHETIC_ORDERS:true" \
+              --var "SKIP_RUNTIME_D1_MIGRATION:true"
           fi

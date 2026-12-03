@@ -41,6 +41,8 @@ export function ProductCard({ product, locale }: ProductCardProps) {
         <img
           src={primarySrc}
           alt={primaryAlt}
+          loading="lazy"
+          decoding="async"
           className={`h-full w-full object-cover transition-opacity duration-200 ${
             secondarySrc ? "group-hover:opacity-0" : "group-hover:scale-[1.02] transition-transform"
           }`}
@@ -49,6 +51,8 @@ export function ProductCard({ product, locale }: ProductCardProps) {
           <img
             src={secondarySrc}
             alt={secondaryAlt}
+            loading="lazy"
+            decoding="async"
             className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-200 group-hover:opacity-100"
           />
         )}

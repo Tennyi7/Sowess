@@ -174,14 +174,16 @@ export async function listPublicProducts(
 
   const ids = products.map((p) => p.id);
   const placeholders = ids.map(() => "?").join(",");
-  const variants = await db.all<ProductVariantRow>(
-    `SELECT * FROM product_variants WHERE product_id IN (${placeholders}) ORDER BY created_at ASC`,
-    ids
-  );
-  const images = await db.all<ProductImageRow>(
-    `SELECT * FROM product_images WHERE product_id IN (${placeholders}) ORDER BY sort_order ASC`,
-    ids
-  );
+  const [variants, images] = await Promise.all([
+    db.all<ProductVariantRow>(
+      `SELECT * FROM product_variants WHERE product_id IN (${placeholders}) ORDER BY created_at ASC`,
+      ids
+    ),
+    db.all<ProductImageRow>(
+      `SELECT * FROM product_images WHERE product_id IN (${placeholders}) ORDER BY sort_order ASC`,
+      ids
+    ),
+  ]);
 
   let hydrated = hydrateProducts(products, variants, images);
 
@@ -239,14 +241,16 @@ export async function getPublicProductBySlug(
     [slug]
   );
   if (!product) return null;
-  const variants = await db.all<ProductVariantRow>(
-    "SELECT * FROM product_variants WHERE product_id = ? ORDER BY created_at ASC",
-    [product.id]
-  );
-  const images = await db.all<ProductImageRow>(
-    "SELECT * FROM product_images WHERE product_id = ? ORDER BY sort_order ASC",
-    [product.id]
-  );
+  const [variants, images] = await Promise.all([
+    db.all<ProductVariantRow>(
+      "SELECT * FROM product_variants WHERE product_id = ? ORDER BY created_at ASC",
+      [product.id]
+    ),
+    db.all<ProductImageRow>(
+      "SELECT * FROM product_images WHERE product_id = ? ORDER BY sort_order ASC",
+      [product.id]
+    ),
+  ]);
   return hydrateProducts([product], variants, images)[0] ?? null;
 }
 
@@ -254,12 +258,10 @@ export async function listAdminProducts(dbArg?: DbAdapter): Promise<ProductWithD
   const db = dbArg ?? (await getDb());
   const products = await db.all<ProductRow>("SELECT * FROM products ORDER BY updated_at DESC");
   if (products.length === 0) return [];
-  const variants = await db.all<ProductVariantRow>(
-    "SELECT * FROM product_variants ORDER BY created_at ASC"
-  );
-  const images = await db.all<ProductImageRow>(
-    "SELECT * FROM product_images ORDER BY sort_order ASC"
-  );
+  const [variants, images] = await Promise.all([
+    db.all<ProductVariantRow>("SELECT * FROM product_variants ORDER BY created_at ASC"),
+    db.all<ProductImageRow>("SELECT * FROM product_images ORDER BY sort_order ASC"),
+  ]);
   return hydrateProducts(products, variants, images);
 }
 
@@ -270,14 +272,16 @@ export async function getAdminProductById(
   const db = dbArg ?? (await getDb());
   const product = await db.get<ProductRow>("SELECT * FROM products WHERE id = ?", [id]);
   if (!product) return null;
-  const variants = await db.all<ProductVariantRow>(
-    "SELECT * FROM product_variants WHERE product_id = ? ORDER BY created_at ASC",
-    [product.id]
-  );
-  const images = await db.all<ProductImageRow>(
-    "SELECT * FROM product_images WHERE product_id = ? ORDER BY sort_order ASC",
-    [product.id]
-  );
+  const [variants, images] = await Promise.all([
+    db.all<ProductVariantRow>(
+      "SELECT * FROM product_variants WHERE product_id = ? ORDER BY created_at ASC",
+      [product.id]
+    ),
+    db.all<ProductImageRow>(
+      "SELECT * FROM product_images WHERE product_id = ? ORDER BY sort_order ASC",
+      [product.id]
+    ),
+  ]);
   return hydrateProducts([product], variants, images)[0] ?? null;
 }
 

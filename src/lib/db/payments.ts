@@ -587,14 +587,16 @@ export async function getOrderPaymentsAndShipments(
   dbArg?: DbAdapter
 ): Promise<{ submissions: PaymentSubmissionRow[]; shipments: ShipmentRow[] }> {
   const db = dbArg ?? (await getDb());
-  const submissions = await db.all<PaymentSubmissionRow>(
-    "SELECT * FROM payment_submissions WHERE order_id = ? ORDER BY created_at DESC",
-    [orderId]
-  );
-  const shipments = await db.all<ShipmentRow>(
-    "SELECT * FROM shipments WHERE order_id = ? ORDER BY created_at DESC",
-    [orderId]
-  );
+  const [submissions, shipments] = await Promise.all([
+    db.all<PaymentSubmissionRow>(
+      "SELECT * FROM payment_submissions WHERE order_id = ? ORDER BY created_at DESC",
+      [orderId]
+    ),
+    db.all<ShipmentRow>(
+      "SELECT * FROM shipments WHERE order_id = ? ORDER BY created_at DESC",
+      [orderId]
+    ),
+  ]);
   return { submissions, shipments };
 }
 
@@ -606,14 +608,20 @@ export async function getOrderFullDetailForAdmin(
   const order = await db.get<OrderRow>("SELECT * FROM orders WHERE id = ?", [orderId]);
   if (!order) return null;
 
-  const items = await db.all<OrderItemRow>("SELECT * FROM order_items WHERE order_id = ?", [
-    orderId,
+  const [items, extras, auditLogs] = await Promise.all([
+    db.all<OrderItemRow>("SELECT * FROM order_items WHERE order_id = ?", [orderId]),
+    getOrderPaymentsAndShipments(orderId, db),
+    db.all<AuditLogRow>(
+      "SELECT * FROM audit_logs WHERE entity_type = 'order' AND entity_id = ? ORDER BY created_at DESC",
+      [orderId]
+    ),
   ]);
-  const { submissions, shipments } = await getOrderPaymentsAndShipments(orderId, db);
-  const auditLogs = await db.all<AuditLogRow>(
-    "SELECT * FROM audit_logs WHERE entity_type = 'order' AND entity_id = ? ORDER BY created_at DESC",
-    [orderId]
-  );
 
-  return { order, items, submissions, shipments, auditLogs };
+  return {
+    order,
+    items,
+    submissions: extras.submissions,
+    shipments: extras.shipments,
+    auditLogs,
+  };
 }
