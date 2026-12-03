@@ -11,8 +11,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "sowess-bkk-local-db",
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_name": "sowess",
+      "database_id": "56bda4eb-60b6-4af9-9123-7248a2e7723c"
     }
   ]
 }
