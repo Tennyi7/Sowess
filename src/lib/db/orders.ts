@@ -11,6 +11,7 @@ import {
   type ProductVariantRow,
 } from "@/lib/db/catalogue";
 import type { Locale } from "@/lib/i18n";
+import { isSyntheticOrdersEnabled } from "@/lib/runtime-config";
 
 /** Confirmed Owner Decision D-03: unpaid ready-to-ship stock reserved for 2 hours (120 minutes). */
 export const RESERVATION_TTL_MINUTES = 120;
@@ -606,6 +607,8 @@ export async function createGuestOrderAtomic(
     const guestToken = generateRandomHex(32);
     const guestTokenHash = await sha256Hex(guestToken);
 
+    const isSyntheticFlag = isSyntheticOrdersEnabled() ? 1 : 0;
+
     await tx.run(
       `INSERT INTO orders (
         id, order_ref, customer_id, guest_token_hash, idempotency_key, locale,
@@ -621,7 +624,7 @@ export async function createGuestOrderAtomic(
         ?, ?, ?, ?,
         ?, ?, ?,
         ?, ?, ?, ?, ?,
-        ?, ?, ?, 1,
+        ?, ?, ?, ?,
         ?, ?
       )`,
       [
@@ -648,6 +651,7 @@ export async function createGuestOrderAtomic(
         input.delivery_note,
         input.order_note,
         reservationExpiresAt,
+        isSyntheticFlag,
         nowIso,
         nowIso,
       ]
@@ -742,10 +746,16 @@ export async function getGuestOrderByRefAndToken(
   return { ...order, items };
 }
 
-export async function listAdminOrders(dbArg?: DbAdapter): Promise<OrderWithItems[]> {
+export async function listAdminOrders(
+  dbArg?: DbAdapter,
+  limit: number | null = 100
+): Promise<OrderWithItems[]> {
   const db = dbArg ?? (await getDb());
   await releaseExpiredReservations(db);
-  const orders = await db.all<OrderRow>("SELECT * FROM orders ORDER BY created_at DESC LIMIT 100");
+  const orders =
+    limit === null
+      ? await db.all<OrderRow>("SELECT * FROM orders ORDER BY created_at DESC")
+      : await db.all<OrderRow>("SELECT * FROM orders ORDER BY created_at DESC LIMIT ?", [limit]);
   if (orders.length === 0) return [];
   const ids = orders.map((o) => o.id);
   const placeholders = ids.map(() => "?").join(",");

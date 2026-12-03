@@ -19,10 +19,14 @@ export default async function AdminOverviewPage() {
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin/login");
 
+  const canReadOrders = admin.permissions.includes("orders:read");
+  const canWriteProducts = admin.permissions.includes("products:write");
+  const canViewAuditLogs = admin.permissions.includes("admins:manage");
+
   const [products, orders, auditLogs] = await Promise.all([
-    listAdminProducts(),
-    listAdminOrders(),
-    listRecentAuditLogs(10),
+    canWriteProducts ? listAdminProducts() : Promise.resolve([]),
+    canReadOrders ? listAdminOrders() : Promise.resolve([]),
+    canViewAuditLogs ? listRecentAuditLogs(10) : Promise.resolve([]),
   ]);
 
   const pendingPaymentReviews = orders.filter((o) => o.payment_status === "payment_review").length;
@@ -52,96 +56,110 @@ export default async function AdminOverviewPage() {
             </p>
           </div>
           <div className="flex gap-2">
-            <Link
-              href="/admin/orders"
-              className="inline-flex h-10 items-center border border-[#111111] bg-white px-4 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#111111] hover:bg-[#ECEBE8]"
-            >
-              Orders ({orders.length})
-            </Link>
-            <Link
-              href="/admin/products/new"
-              className="inline-flex h-10 items-center bg-[#0A0A0A] px-5 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#FAFAFA] hover:bg-[#222222]"
-            >
-              + New Product
-            </Link>
+            {canReadOrders && (
+              <Link
+                href="/admin/orders"
+                className="inline-flex h-10 items-center border border-[#111111] bg-white px-4 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#111111] hover:bg-[#ECEBE8]"
+              >
+                Orders ({orders.length})
+              </Link>
+            )}
+            {canWriteProducts && (
+              <Link
+                href="/admin/products/new"
+                className="inline-flex h-10 items-center bg-[#0A0A0A] px-5 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#FAFAFA] hover:bg-[#222222]"
+              >
+                + New Product
+              </Link>
+            )}
           </div>
         </div>
 
-        {/* Summary Cards */}
+        {/* Summary Cards (Scoped by Role Permissions) */}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Link href="/admin/orders" className="border border-[#E2E1DD] bg-white p-5 hover:border-[#111111]">
-            <p className="font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#595959]">
-              Pending Slip Reviews
-            </p>
-            <p className="mt-2 font-display text-3xl font-semibold">{pendingPaymentReviews}</p>
-          </Link>
-          <div className="border border-[#E2E1DD] bg-white p-5">
-            <p className="font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#595959]">
-              Gross Order Value (Est.)
-            </p>
-            <p className="mt-2 font-display text-2xl font-semibold tabular-price">
-              {formatThb(grossOrderSatang)}
-            </p>
-          </div>
-          <div className="border border-[#E2E1DD] bg-white p-5">
-            <p className="font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#595959]">
-              Low-Stock Ready Variants
-            </p>
-            <p className="mt-2 font-display text-3xl font-semibold">{lowStockVariants}</p>
-          </div>
-          <div className="border border-[#E2E1DD] bg-white p-5">
-            <p className="font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#595959]">
-              Active Pre-Order Variants
-            </p>
-            <p className="mt-2 font-display text-3xl font-semibold">{preorderVariants}</p>
-          </div>
-        </div>
-
-        {/* Quick Link + Recent Audit Logs */}
-        <div className="border border-[#E2E1DD] bg-white p-6">
-          <div className="flex items-center justify-between border-b border-[#E2E1DD] pb-3">
-            <h2 className="font-display text-base font-semibold uppercase tracking-[0.04em]">
-              Recent Audit Logs
-            </h2>
-            <Link
-              href="/admin/products"
-              className="font-mono-archival text-[11px] tracking-[0.1em] uppercase underline underline-offset-4"
-            >
-              Manage Products &rarr;
-            </Link>
-          </div>
-
-          {auditLogs.length === 0 ? (
-            <p className="mt-4 text-xs text-[#595959]">No audit events recorded yet.</p>
-          ) : (
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#E2E1DD] font-mono-archival text-[10px] uppercase text-[#595959]">
-                  <tr>
-                    <th className="py-2 pr-4">Time (UTC)</th>
-                    <th className="py-2 pr-4">Action</th>
-                    <th className="py-2 pr-4">Entity</th>
-                    <th className="py-2">Actor</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F2F1ED]">
-                  {auditLogs.map((log) => (
-                    <tr key={log.id}>
-                      <td className="py-2.5 pr-4 font-mono-archival text-[11px] text-[#595959]">
-                        {log.created_at}
-                      </td>
-                      <td className="py-2.5 pr-4 font-mono-archival font-medium">{log.action}</td>
-                      <td className="py-2.5 pr-4 text-[#595959]">
-                        {log.entity_type} ({log.entity_id})
-                      </td>
-                      <td className="py-2.5 font-mono-archival text-[11px]">{log.actor_id}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          {canReadOrders && (
+            <>
+              <Link href="/admin/orders" className="border border-[#E2E1DD] bg-white p-5 hover:border-[#111111]">
+                <p className="font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#595959]">
+                  Pending Slip Reviews
+                </p>
+                <p className="mt-2 font-display text-3xl font-semibold">{pendingPaymentReviews}</p>
+              </Link>
+              <div className="border border-[#E2E1DD] bg-white p-5">
+                <p className="font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#595959]">
+                  Gross Order Value (Est.)
+                </p>
+                <p className="mt-2 font-display text-2xl font-semibold tabular-price">
+                  {formatThb(grossOrderSatang)}
+                </p>
+              </div>
+            </>
+          )}
+          {canWriteProducts && (
+            <>
+              <div className="border border-[#E2E1DD] bg-white p-5">
+                <p className="font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#595959]">
+                  Low-Stock Ready Variants
+                </p>
+                <p className="mt-2 font-display text-3xl font-semibold">{lowStockVariants}</p>
+              </div>
+              <div className="border border-[#E2E1DD] bg-white p-5">
+                <p className="font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#595959]">
+                  Active Pre-Order Variants
+                </p>
+                <p className="mt-2 font-display text-3xl font-semibold">{preorderVariants}</p>
+              </div>
+            </>
           )}
         </div>
+
+        {/* Recent Audit Logs (Owner-only per Privacy Data Map) */}
+        {canViewAuditLogs && (
+          <div className="border border-[#E2E1DD] bg-white p-6">
+            <div className="flex items-center justify-between border-b border-[#E2E1DD] pb-3">
+              <h2 className="font-display text-base font-semibold uppercase tracking-[0.04em]">
+                Recent Audit Logs
+              </h2>
+              <Link
+                href="/admin/products"
+                className="font-mono-archival text-[11px] tracking-[0.1em] uppercase underline underline-offset-4"
+              >
+                Manage Products &rarr;
+              </Link>
+            </div>
+
+            {auditLogs.length === 0 ? (
+              <p className="mt-4 text-xs text-[#595959]">No audit events recorded yet.</p>
+            ) : (
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-[#E2E1DD] font-mono-archival text-[10px] uppercase text-[#595959]">
+                    <tr>
+                      <th className="py-2 pr-4">Time (UTC)</th>
+                      <th className="py-2 pr-4">Action</th>
+                      <th className="py-2 pr-4">Entity</th>
+                      <th className="py-2">Actor</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F2F1ED]">
+                    {auditLogs.map((log) => (
+                      <tr key={log.id}>
+                        <td className="py-2.5 pr-4 font-mono-archival text-[11px] text-[#595959]">
+                          {log.created_at}
+                        </td>
+                        <td className="py-2.5 pr-4 font-mono-archival font-medium">{log.action}</td>
+                        <td className="py-2.5 pr-4 text-[#595959]">
+                          {log.entity_type} ({log.entity_id})
+                        </td>
+                        <td className="py-2.5 font-mono-archival text-[11px]">{log.actor_id}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </AdminShell>
   );

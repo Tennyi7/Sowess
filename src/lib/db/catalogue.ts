@@ -521,6 +521,14 @@ export async function updateVariantStockAndPriceAdmin(
   if (data.ready_stock_qty < before.reserved_qty) {
     throw new Error(`Ready stock cannot be lower than currently reserved qty (${before.reserved_qty})`);
   }
+  if (
+    data.preorder_cap_qty !== null &&
+    data.preorder_cap_qty < before.preorder_ordered_qty
+  ) {
+    throw new Error(
+      `Pre-order cap cannot be lower than already-ordered pre-order qty (${before.preorder_ordered_qty})`
+    );
+  }
   const now = new Date().toISOString();
   await db.run(
     `UPDATE product_variants SET

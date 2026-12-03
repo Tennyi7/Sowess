@@ -21,6 +21,18 @@ export default async function AdminOrderDetailPage({
   if (!exists) redirect("/admin/setup");
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin/login");
+  if (!admin.permissions.includes("orders:read")) {
+    return (
+      <AdminShell>
+        <div className="border border-[#8F2D2D] bg-[#F9F2F2] p-6 text-sm text-[#8F2D2D]">
+          403 Forbidden — Missing <code>orders:read</code> permission.
+        </div>
+      </AdminShell>
+    );
+  }
+
+  const canVerifyPayments = admin.permissions.includes("payments:verify");
+  const canUpdateFulfilment = admin.permissions.includes("fulfilment:update");
 
   const { id } = await params;
   const detail = await getOrderFullDetailForAdmin(id);
@@ -127,7 +139,7 @@ export default async function AdminOrderDetailPage({
             </div>
 
             {/* Fulfilment & Tracking Forms */}
-            <AdminFulfilmentForms order={order} />
+            {canUpdateFulfilment && <AdminFulfilmentForms order={order} />}
 
             {/* Recorded Shipments */}
             {shipments.length > 0 && (
@@ -185,6 +197,7 @@ export default async function AdminOrderDetailPage({
                   key={sub.id}
                   submission={sub}
                   orderPaymentStatus={order.payment_status}
+                  canVerifyPayments={canVerifyPayments}
                 />
               ))
             )}

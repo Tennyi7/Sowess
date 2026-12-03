@@ -2,16 +2,25 @@ import React from "react";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { AdminCustomerResetButton } from "@/components/AdminCustomerResetButton";
-import { getCurrentAdmin } from "@/lib/auth/admin-auth";
+import { getCurrentAdmin, hasAnyAdminUser } from "@/lib/auth/admin-auth";
 import { listCustomersForAdmin } from "@/lib/db/customers";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminCustomersPage() {
+  const exists = await hasAnyAdminUser();
+  if (!exists) redirect("/admin/setup");
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin/login");
   if (!admin.permissions.includes("admins:manage")) {
-    redirect("/admin");
+    return (
+      <AdminShell>
+        <div className="border border-[#8F2D2D] bg-[#F9F2F2] p-6 text-sm text-[#8F2D2D]">
+          403 Forbidden — Only an Owner Admin with <code>admins:manage</code> permission can access
+          customer account recovery tools.
+        </div>
+      </AdminShell>
+    );
   }
 
   const customers = await listCustomersForAdmin();

@@ -15,9 +15,11 @@ const initialState: ActionState = {};
 export function AdminPaymentReviewBox({
   submission,
   orderPaymentStatus,
+  canVerifyPayments = true,
 }: {
   submission: PaymentSubmissionRow;
   orderPaymentStatus: OrderRow["payment_status"];
+  canVerifyPayments?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(reviewPaymentSubmissionAction, initialState);
   const [confirmPaid, setConfirmPaid] = useState(false);
@@ -64,86 +66,94 @@ export function AdminPaymentReviewBox({
         </div>
       )}
 
-      <div>
-        <label className="block font-mono-archival text-[10px] uppercase text-[#595959]">
-          Verification Note (Logged in Audit Trail)
-        </label>
-        <input
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="e.g. Verified THB amount on KBank statement"
-          className="mt-1 h-9 w-full border border-[#E2E1DD] px-2.5 text-xs"
-        />
-      </div>
+      {canVerifyPayments ? (
+        <>
+          <div>
+            <label className="block font-mono-archival text-[10px] uppercase text-[#595959]">
+              Verification Note (Logged in Audit Trail)
+            </label>
+            <input
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g. Verified THB amount on KBank statement"
+              className="mt-1 h-9 w-full border border-[#E2E1DD] px-2.5 text-xs"
+            />
+          </div>
 
-      {/* Explicit Confirmation before Marking Paid */}
-      {orderPaymentStatus !== "paid" && (
-        <div className="space-y-2 pt-1">
-          {!confirmPaid ? (
-            <button
-              type="button"
-              onClick={() => setConfirmPaid(true)}
-              className="h-10 w-full bg-[#244D36] font-mono-archival text-[11px] font-medium tracking-[0.12em] uppercase text-white hover:bg-[#1B3A28]"
-            >
-              MARK PAYMENT PAID (VERIFY BANK FIRST)
-            </button>
-          ) : (
-            <div className="border border-[#244D36] bg-[#F1F6F3] p-3 space-y-2">
-              <p className="text-xs font-medium text-[#244D36]">
-                Confirm you verified the actual bank transfer receipt? This permanently consumes
-                reserved stock and marks the order PAID.
-              </p>
-              <div className="flex gap-2">
-                <form action={formAction} className="flex-1">
+          {/* Explicit Confirmation before Marking Paid */}
+          {orderPaymentStatus !== "paid" && (
+            <div className="space-y-2 pt-1">
+              {!confirmPaid ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmPaid(true)}
+                  className="h-10 w-full bg-[#244D36] font-mono-archival text-[11px] font-medium tracking-[0.12em] uppercase text-white hover:bg-[#1B3A28]"
+                >
+                  MARK PAYMENT PAID (VERIFY BANK FIRST)
+                </button>
+              ) : (
+                <div className="border border-[#244D36] bg-[#F1F6F3] p-3 space-y-2">
+                  <p className="text-xs font-medium text-[#244D36]">
+                    Confirm you verified the actual bank transfer receipt? This permanently consumes
+                    reserved stock and marks the order PAID.
+                  </p>
+                  <div className="flex gap-2">
+                    <form action={formAction} className="flex-1">
+                      <input type="hidden" name="submission_id" value={submission.id} />
+                      <input type="hidden" name="decision" value="approved" />
+                      <input type="hidden" name="review_note" value={note} />
+                      <button
+                        type="submit"
+                        disabled={pending}
+                        className="h-9 w-full bg-[#244D36] font-mono-archival text-[10px] uppercase text-white"
+                      >
+                        {pending ? "SAVING..." : "YES, CONFIRM PAID"}
+                      </button>
+                    </form>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmPaid(false)}
+                      className="h-9 border border-[#595959] bg-white px-4 font-mono-archival text-[10px] uppercase"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2">
+                <form action={formAction}>
                   <input type="hidden" name="submission_id" value={submission.id} />
-                  <input type="hidden" name="decision" value="approved" />
+                  <input type="hidden" name="decision" value="needs_review" />
                   <input type="hidden" name="review_note" value={note} />
                   <button
                     type="submit"
                     disabled={pending}
-                    className="h-9 w-full bg-[#244D36] font-mono-archival text-[10px] uppercase text-white"
+                    className="h-9 w-full border border-[#111111] bg-white font-mono-archival text-[10px] tracking-[0.1em] uppercase hover:bg-[#F7F6F3]"
                   >
-                    {pending ? "SAVING..." : "YES, CONFIRM PAID"}
+                    Needs Review
                   </button>
                 </form>
-                <button
-                  type="button"
-                  onClick={() => setConfirmPaid(false)}
-                  className="h-9 border border-[#595959] bg-white px-4 font-mono-archival text-[10px] uppercase"
-                >
-                  Cancel
-                </button>
+                <form action={formAction}>
+                  <input type="hidden" name="submission_id" value={submission.id} />
+                  <input type="hidden" name="decision" value="rejected" />
+                  <input type="hidden" name="review_note" value={note} />
+                  <button
+                    type="submit"
+                    disabled={pending}
+                    className="h-9 w-full border border-[#8F2D2D] bg-white font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#8F2D2D] hover:bg-[#8F2D2D] hover:text-white"
+                  >
+                    Reject Slip
+                  </button>
+                </form>
               </div>
             </div>
           )}
-
-          <div className="grid grid-cols-2 gap-2">
-            <form action={formAction}>
-              <input type="hidden" name="submission_id" value={submission.id} />
-              <input type="hidden" name="decision" value="needs_review" />
-              <input type="hidden" name="review_note" value={note} />
-              <button
-                type="submit"
-                disabled={pending}
-                className="h-9 w-full border border-[#111111] bg-white font-mono-archival text-[10px] tracking-[0.1em] uppercase hover:bg-[#F7F6F3]"
-              >
-                Needs Review
-              </button>
-            </form>
-            <form action={formAction}>
-              <input type="hidden" name="submission_id" value={submission.id} />
-              <input type="hidden" name="decision" value="rejected" />
-              <input type="hidden" name="review_note" value={note} />
-              <button
-                type="submit"
-                disabled={pending}
-                className="h-9 w-full border border-[#8F2D2D] bg-white font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#8F2D2D] hover:bg-[#8F2D2D] hover:text-white"
-              >
-                Reject Slip
-              </button>
-            </form>
-          </div>
-        </div>
+        </>
+      ) : (
+        <p className="border-t border-[#E2E1DD] pt-3 font-mono-archival text-[10px] uppercase text-[#595959]">
+          Read-only — payment verification requires <code>payments:verify</code> permission.
+        </p>
       )}
     </div>
   );

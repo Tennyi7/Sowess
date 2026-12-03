@@ -13,6 +13,7 @@ import {
 import { validateRasterImageUpload } from "@/lib/security/upload-validation";
 import {
   getPrivateStorage,
+  StorageUnavailableError,
   type PrivateStorageProvider,
   type StoredObject,
 } from "@/lib/storage/private-storage";
@@ -157,7 +158,8 @@ export type SubmitSlipResult =
         | "UNAUTHORIZED_ORDER"
         | "ORDER_NOT_ELIGIBLE"
         | "TOO_MANY_SLIPS"
-        | "INVALID_FILE";
+        | "INVALID_FILE"
+        | "STORAGE_UNCONFIGURED";
       message: string;
     };
 
@@ -232,7 +234,18 @@ export async function submitGuestPaymentSlip(
 
   const submissionId = `pay-${generateRandomHex(8)}`;
   const storageKey = `slips/${order.id}/${generateRandomHex(12)}.${validation.extension}`;
-  await storage.put(storageKey, input.fileBytes, validation.mime);
+  try {
+    await storage.put(storageKey, input.fileBytes, validation.mime);
+  } catch (err) {
+    if (err instanceof StorageUnavailableError) {
+      return {
+        ok: false,
+        code: "STORAGE_UNCONFIGURED",
+        message: err.message,
+      };
+    }
+    throw err;
+  }
 
   const now = new Date().toISOString();
   const note = (input.transferredAtNote ?? "").trim().slice(0, 120);

@@ -71,6 +71,46 @@ export async function AdminShell({ children }: { children: React.ReactNode }) {
           )}
         </div>
       </header>
+      {admin && (
+        <nav
+          aria-label="Admin Mobile Navigation"
+          className="sm:hidden border-b border-[#E2E1DD] bg-[#141414] text-[#FAFAFA] overflow-x-auto"
+        >
+          <div className="flex items-center gap-4 px-4 py-2.5 font-mono-archival text-[10px] tracking-[0.12em] uppercase whitespace-nowrap">
+            <Link href="/admin" className="text-[#FAFAFA]/85 hover:text-white">
+              Overview
+            </Link>
+            {admin.permissions.includes("products:write") && (
+              <Link href="/admin/products" className="text-[#FAFAFA]/85 hover:text-white">
+                Products
+              </Link>
+            )}
+            {admin.permissions.includes("orders:read") && (
+              <Link href="/admin/orders" className="text-[#FAFAFA]/85 hover:text-white">
+                Orders
+              </Link>
+            )}
+            {admin.permissions.includes("settings:payment_write") && (
+              <Link href="/admin/settings" className="text-[#FAFAFA]/85 hover:text-white">
+                Settings
+              </Link>
+            )}
+            {admin.permissions.includes("admins:manage") && (
+              <>
+                <Link href="/admin/users" className="text-[#FAFAFA]/85 hover:text-white">
+                  Users
+                </Link>
+                <Link href="/admin/customers" className="text-[#FAFAFA]/85 hover:text-white">
+                  Customers
+                </Link>
+              </>
+            )}
+            <Link href="/th" className="text-[#A3A3A3] hover:text-white">
+              Storefront
+            </Link>
+          </div>
+        </nav>
+      )}
       <main className="mx-auto max-w-[1360px] px-4 py-8 sm:px-8">{children}</main>
     </div>
   );

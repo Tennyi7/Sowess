@@ -204,6 +204,14 @@ export default async function CustomerOrderDetailPage({
                     />
                   </div>
                 )}
+                {paymentConfig.promptPayId && (
+                  <p>
+                    <span className="text-[#595959]">PromptPay: </span>
+                    <strong className="font-mono-archival text-[#111111]">
+                      {paymentConfig.promptPayId}
+                    </strong>
+                  </p>
+                )}
                 <p className="border-t border-[#E2E1DD] pt-2 text-sm">
                   <span className="text-[#595959]">{isTh ? "ยอดโอนสุทธิ: " : "Exact Amount: "}</span>
                   <strong className="tabular-price text-[#111111]">
@@ -211,6 +219,11 @@ export default async function CustomerOrderDetailPage({
                   </strong>
                 </p>
               </div>
+              {(isTh ? paymentConfig.instructionsTh : paymentConfig.instructionsEn) && (
+                <p className="leading-relaxed text-[#595959] whitespace-pre-line">
+                  {isTh ? paymentConfig.instructionsTh : paymentConfig.instructionsEn}
+                </p>
+              )}
             </div>
           ) : (
             <div className="border border-[#111111] bg-[#F7F6F3] p-4 text-xs leading-relaxed text-[#111111]">
@@ -289,6 +302,15 @@ export default async function CustomerOrderDetailPage({
                   <p className="mt-0.5 text-[#595959]">
                     {isTh ? item.variant_label_th : item.variant_label_en} •{" "}
                     <span className="font-mono-archival">{item.sku}</span> × {item.quantity}
+                  </p>
+                  <p className="mt-1 font-mono-archival text-[10px] uppercase text-[#595959]">
+                    {item.fulfilment_type === "ready_to_ship"
+                      ? dict.availability.readyToShip
+                      : `${dict.availability.preOrder}${
+                          (isTh ? item.preorder_eta_snapshot_th : item.preorder_eta_snapshot_en)
+                            ? ` — ${isTh ? item.preorder_eta_snapshot_th : item.preorder_eta_snapshot_en}`
+                            : ""
+                        }`}
                   </p>
                 </div>
                 <p className="tabular-price text-sm font-medium shrink-0">

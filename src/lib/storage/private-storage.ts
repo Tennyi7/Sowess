@@ -6,6 +6,16 @@ export interface StoredObject {
   contentType: string;
 }
 
+export class StorageUnavailableError extends Error {
+  readonly code = "STORAGE_UNCONFIGURED" as const;
+  constructor(
+    message = "Private file storage is not configured in this preview environment yet."
+  ) {
+    super(message);
+    this.name = "StorageUnavailableError";
+  }
+}
+
 export interface PrivateStorageProvider {
   put(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
   get(key: string): Promise<StoredObject | null>;
@@ -116,20 +126,48 @@ class CloudflareR2PrivateStorage implements PrivateStorageProvider {
   }
 }
 
+class UnconfiguredWorkersPrivateStorage implements PrivateStorageProvider {
+  async put(): Promise<void> {
+    throw new StorageUnavailableError(
+      "Private slip storage is not configured on this 0-THB preview deployment yet. Your order is saved safely — please contact @sowess.bkk if needed."
+    );
+  }
+
+  async get(): Promise<StoredObject | null> {
+    return null;
+  }
+
+  async delete(): Promise<void> {
+    // no-op
+  }
+}
+
 export function createMemoryPrivateStorageForTest(): PrivateStorageProvider {
   return new MemoryPrivateStorage();
 }
 
+export function createUnconfiguredStorageForTest(): PrivateStorageProvider {
+  return new UnconfiguredWorkersPrivateStorage();
+}
+
 export async function getPrivateStorage(): Promise<PrivateStorageProvider> {
   // Provider abstraction (D-01 Deferred): supports Cloudflare R2 binding if configured later,
-  // or local private disk outside `public/` (`.local-data/private-storage/`) for local dev/staging.
+  // graceful 503 storage-unconfigured fallback on Workers without disk writes (0 THB safe),
+  // or local private disk outside `public/` (`.local-data/private-storage/`) for local dev.
   if (process.env.USE_LOCAL_SQLITE !== "true") {
     try {
       const cf = await import("@opennextjs/cloudflare");
       const ctx = await cf.getCloudflareContext({ async: true });
-      const env = ctx?.env as { PRIVATE_SLIPS_BUCKET?: R2BucketLike } | undefined;
+      const env = ctx?.env as
+        | { PRIVATE_SLIPS_BUCKET?: R2BucketLike; DB?: unknown }
+        | undefined;
       if (env?.PRIVATE_SLIPS_BUCKET) {
         return new CloudflareR2PrivateStorage(env.PRIVATE_SLIPS_BUCKET);
+      }
+      // Running inside Cloudflare Workers without a bound object storage bucket:
+      // NEVER attempt Node.js local disk writes on Workers; fail gracefully with StorageUnavailableError.
+      if (env && typeof env === "object" && "DB" in env) {
+        return new UnconfiguredWorkersPrivateStorage();
       }
     } catch {
       // Not running in Workers context

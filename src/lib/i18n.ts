@@ -326,7 +326,7 @@ const EN: Dictionary = {
     detailsHeading: "DETAILS & DESCRIPTION",
     shippingHeading: "SHIPPING & RESERVATION RULES",
     shippingBody:
-      "Shipping fees and carrier details will be confirmed by SOWESS BKK in Phase 3–4. Ready-to-ship stock is reserved for 2 hours upon order confirmation. Mixed Ready-to-Ship + Pre-Order carts ship together once pre-order items are ready.",
+      "Flat-rate Thailand shipping is displayed clearly at checkout. Unpaid ready-to-ship stock is reserved for 2 hours upon order confirmation. Mixed Ready-to-Ship + Pre-Order carts ship together once pre-order items are ready.",
     preOrderTermsHeading: "PRE-ORDER TERMS",
     relatedHeading: "YOU MAY ALSO LIKE",
   },
@@ -344,7 +344,7 @@ const EN: Dictionary = {
     languageLabel: "LANGUAGE",
   },
   policyPlaceholderNotice:
-    "DRAFT PLACEHOLDER — Official Thai/English legal and store policies must be provided and reviewed by the SOWESS BKK owner before Phase 6 public launch.",
+    "DRAFT FOR REVIEW — Official Thai/English legal and store policies must be reviewed and approved by the SOWESS BKK owner (and legal advisor where appropriate) before public launch.",
   cart: {
     title: "YOUR BAG",
     emptyTitle: "YOUR BAG IS EMPTY",
@@ -392,7 +392,7 @@ const EN: Dictionary = {
     submitting: "CONFIRMING ORDER...",
     serverTotalsNote: "Prices, stock, and totals are strictly recalculated on the server.",
     stagingNotice:
-      "LOCAL STAGING PREVIEW — Synthetic sample catalogue & test orders only. Real bank details remain disabled until official Go-Live.",
+      "STAGING PREVIEW — Synthetic sample catalogue & test orders only. Real bank details remain disabled until official Go-Live.",
   },
   order: {
     confirmedTitle: "ORDER SUMMARY",
@@ -585,7 +585,7 @@ const TH: Dictionary = {
     detailsHeading: "รายละเอียดสินค้า",
     shippingHeading: "การจัดส่งและกติกาการจองสต็อก",
     shippingBody:
-      "อัตราค่าจัดส่งและรายชื่อขนส่งจะยืนยันโดย SOWESS BKK ใน Phase 3–4 สต็อกพร้อมส่งจะถูกจองไว้ 2 ชั่วโมงหลังยืนยันคำสั่งซื้อ และตะกร้าผสมพร้อมส่ง+พรีออเดอร์จะจัดส่งพร้อมกันเมื่อสินค้าพรีออเดอร์พร้อมส่ง",
+      "อัตราค่าจัดส่งในประเทศไทยแสดงชัดเจนที่หน้า Checkout ก่อนยืนยันคำสั่งซื้อ สต็อกพร้อมส่งจะถูกจองไว้ 2 ชั่วโมงหลังยืนยันคำสั่งซื้อ และตะกร้าผสมพร้อมส่ง+พรีออเดอร์จะจัดส่งพร้อมกันเมื่อสินค้าพรีออเดอร์พร้อมส่ง",
     preOrderTermsHeading: "เงื่อนไขสินค้าพรีออเดอร์",
     relatedHeading: "สินค้าอื่นที่อาจถูกใจ",
   },
@@ -603,7 +603,7 @@ const TH: Dictionary = {
     languageLabel: "ภาษา",
   },
   policyPlaceholderNotice:
-    "ข้อความร่าง Placeholder — นโยบายทางกฎหมายและเงื่อนไขร้านค้าภาษาไทย/อังกฤษต้องได้รับและตรวจสอบโดยเจ้าของแบรนด์ SOWESS BKK ก่อนเปิดขายจริงใน Phase 6",
+    "ฉบับร่างรอตรวจสอบ — นโยบายทางกฎหมายและเงื่อนไขร้านค้าภาษาไทย/อังกฤษต้องได้รับการตรวจสอบและอนุมัติจากเจ้าของแบรนด์ SOWESS BKK (และผู้เชี่ยวชาญตามความเหมาะสม) ก่อนเปิดขายจริง",
   cart: {
     title: "ตะกร้าสินค้า",
     emptyTitle: "ยังไม่มีสินค้าในตะกร้า",
@@ -651,7 +651,7 @@ const TH: Dictionary = {
     submitting: "กำลังสร้างคำสั่งซื้อ...",
     serverTotalsNote: "ราคา สต็อก และยอดสุทธิถูกตรวจสอบและคำนวณใหม่ฝั่งเซิร์ฟเวอร์ทุกครั้ง",
     stagingNotice:
-      "โหมดพรีวิว Staging (Local) — แสดงข้อมูลสินค้าจำลองและคำสั่งซื้อทดสอบเท่านั้น ยังไม่เปิดแสดงบัญชีรับเงินจริงจนกว่าจะอนุมัติ Go-Live",
+      "โหมดพรีวิว Staging — แสดงข้อมูลสินค้าจำลองและคำสั่งซื้อทดสอบเท่านั้น ยังไม่เปิดแสดงบัญชีรับเงินจริงจนกว่าจะอนุมัติ Go-Live",
   },
   order: {
     confirmedTitle: "รายละเอียดคำสั่งซื้อ",

@@ -5,6 +5,7 @@ import { StoreFooter } from "@/components/StoreFooter";
 import { CartProvider } from "@/components/CartContext";
 import { getCurrentCustomer } from "@/lib/auth/customer-auth";
 import { getDictionary, isLocale } from "@/lib/i18n";
+import { isStagingBannerEnabled } from "@/lib/runtime-config";
 
 export default async function LocaleLayout({
   children,
@@ -19,14 +20,17 @@ export default async function LocaleLayout({
   }
   const dict = getDictionary(locale);
   const customer = await getCurrentCustomer();
+  const showStagingBanner = isStagingBannerEnabled();
 
   return (
     <CartProvider locale={locale}>
       <div lang={locale} className="flex min-h-screen flex-col bg-white text-[#111111]">
-        {/* Clearly label local staging/synthetic preview banner */}
-        <div className="bg-[#0A0A0A] px-4 py-2 text-center font-mono-archival text-[10px] sm:text-[11px] tracking-[0.06em] text-[#FAFAFA]/85">
-          {dict.checkout.stagingNotice}
-        </div>
+        {/* Toggleable staging preview banner (controlled by SHOW_STAGING_BANNER env flag) */}
+        {showStagingBanner && (
+          <div className="bg-[#0A0A0A] px-4 py-2 text-center font-mono-archival text-[10px] sm:text-[11px] tracking-[0.06em] text-[#FAFAFA]/85">
+            {dict.checkout.stagingNotice}
+          </div>
+        )}
         <StoreHeader locale={locale} customerName={customer?.fullName ?? null} />
         <main className="flex-1">{children}</main>
         <StoreFooter locale={locale} />

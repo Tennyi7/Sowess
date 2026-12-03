@@ -65,7 +65,9 @@ export async function POST(
         ? 403
         : result.code === "TOO_MANY_SLIPS"
           ? 429
-          : 400;
+          : result.code === "STORAGE_UNCONFIGURED"
+            ? 503
+            : 400;
     return NextResponse.json({ error: result.message, code: result.code }, { status });
   }
 

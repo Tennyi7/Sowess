@@ -1,0 +1,227 @@
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { applyMigrationsAndBaseRoles, createMemoryDbForTest } from "@/lib/db/adapter";
+import { seedSyntheticCatalogue } from "@/lib/db/seed-data";
+import { createInitialOwnerAdmin } from "@/lib/auth/admin-auth";
+import { updateVariantStockAndPriceAdmin } from "@/lib/db/catalogue";
+import { createGuestOrderAtomic, listAdminOrders } from "@/lib/db/orders";
+import { submitGuestPaymentSlip } from "@/lib/db/payments";
+import { createUnconfiguredStorageForTest } from "@/lib/storage/private-storage";
+import {
+  isStagingBannerEnabled,
+  isSyntheticOrdersEnabled,
+} from "@/lib/runtime-config";
+
+const VALID_PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 1]);
+
+describe("Pre-Deployment Hardening — RBAC Page Guards, Graceful Workers Storage, Validation & Env Flags", () => {
+  it("handles unconfigured Cloudflare Workers private storage gracefully without crashing (Option A, 0 THB)", async () => {
+    const db = await createMemoryDbForTest();
+    const unconfiguredStorage = createUnconfiguredStorageForTest();
+    await applyMigrationsAndBaseRoles(db);
+    await seedSyntheticCatalogue(db);
+
+    const created = await createGuestOrderAtomic(
+      {
+        idempotencyKey: "unconfigured_storage_order_01",
+        locale: "th",
+        items: [{ variantId: "syn-prod-01-var-0", quantity: 1 }],
+        customer_name: "Preview Tester",
+        customer_phone: "0812345678",
+        customer_email: "",
+        shipping_address_line: "100 Sukhumvit",
+        subdistrict: "Khlong Toei",
+        district: "Khlong Toei",
+        province: "Bangkok",
+        postal_code: "10110",
+        delivery_note: "",
+        order_note: "",
+      },
+      db
+    );
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    // Submitting slip returns clean STORAGE_UNCONFIGURED result rather than throwing unhandled 500
+    const res = await submitGuestPaymentSlip(
+      {
+        orderRef: created.orderRef,
+        guestToken: created.guestToken!,
+        fileBytes: VALID_PNG,
+        declaredMime: "image/png",
+      },
+      db,
+      unconfiguredStorage
+    );
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.code).toBe("STORAGE_UNCONFIGURED");
+    }
+
+    // Order remains safely in awaiting_payment
+    const orderRow = await db.get<{ payment_status: string }>(
+      "SELECT payment_status FROM orders WHERE id = ?",
+      [created.order.id]
+    );
+    expect(orderRow?.payment_status).toBe("awaiting_payment");
+    expect(await unconfiguredStorage.get("slips/any/test.png")).toBeNull();
+  });
+
+  it("enforces explicit RBAC permission checks on every sensitive Admin page", () => {
+    const pageGuards: Array<{ relPath: string; requiredChecks: string[] }> = [
+      {
+        relPath: "src/app/admin/page.tsx",
+        requiredChecks: ['"orders:read"', '"products:write"', '"admins:manage"', "hasAnyAdminUser"],
+      },
+      {
+        relPath: "src/app/admin/orders/page.tsx",
+        requiredChecks: ['"orders:read"', "hasAnyAdminUser"],
+      },
+      {
+        relPath: "src/app/admin/orders/[id]/page.tsx",
+        requiredChecks: ['"orders:read"', '"payments:verify"', '"fulfilment:update"', "hasAnyAdminUser"],
+      },
+      {
+        relPath: "src/app/admin/products/page.tsx",
+        requiredChecks: ['"products:write"', "hasAnyAdminUser"],
+      },
+      {
+        relPath: "src/app/admin/products/new/page.tsx",
+        requiredChecks: ['"products:write"', "hasAnyAdminUser"],
+      },
+      {
+        relPath: "src/app/admin/products/[id]/page.tsx",
+        requiredChecks: ['"products:write"', "hasAnyAdminUser"],
+      },
+      {
+        relPath: "src/app/admin/settings/page.tsx",
+        requiredChecks: ['"settings:payment_write"', "hasAnyAdminUser"],
+      },
+      {
+        relPath: "src/app/admin/users/page.tsx",
+        requiredChecks: ['"admins:manage"', "hasAnyAdminUser"],
+      },
+      {
+        relPath: "src/app/admin/customers/page.tsx",
+        requiredChecks: ['"admins:manage"', "hasAnyAdminUser"],
+      },
+    ];
+
+    for (const entry of pageGuards) {
+      const src = fs.readFileSync(path.resolve(process.cwd(), entry.relPath), "utf8");
+      for (const check of entry.requiredChecks) {
+        expect(src, `${entry.relPath} must enforce ${check}`).toContain(check);
+      }
+    }
+  });
+
+  it("prevents lowering preorder_cap_qty below already-ordered pre-order quantity", async () => {
+    const db = await createMemoryDbForTest();
+    await applyMigrationsAndBaseRoles(db);
+    await seedSyntheticCatalogue(db);
+    const owner = await createInitialOwnerAdmin(
+      { email: "owner@sowess.local", displayName: "Owner", password: "OwnerStrongPass123!" },
+      db
+    );
+
+    // Place a pre-order for 2 units on syn-prod-02-var-0 (pre-order hoodie)
+    const ord = await createGuestOrderAtomic(
+      {
+        idempotencyKey: "preorder_cap_guard_01",
+        locale: "en",
+        items: [{ variantId: "syn-prod-02-var-0", quantity: 2 }],
+        customer_name: "Preorder Buyer",
+        customer_phone: "0812345678",
+        customer_email: "",
+        shipping_address_line: "10 Silom",
+        subdistrict: "Silom",
+        district: "Bang Rak",
+        province: "Bangkok",
+        postal_code: "10500",
+        delivery_note: "",
+        order_note: "",
+      },
+      db
+    );
+    expect(ord.ok).toBe(true);
+
+    // Attempting to lower preorder_cap_qty to 1 (< 2 already ordered) MUST throw
+    await expect(
+      updateVariantStockAndPriceAdmin(
+        owner.id,
+        "syn-prod-02-var-0",
+        {
+          price_satang: 249000,
+          ready_stock_qty: 0,
+          preorder_enabled: 1,
+          preorder_cap_qty: 1,
+          preorder_eta_th: "14 วัน",
+          preorder_eta_en: "14 days",
+          is_active: 1,
+        },
+        db
+      )
+    ).rejects.toThrow("already-ordered pre-order qty");
+  });
+
+  it("controls Staging Banner and is_synthetic_test via environment flags and supports full unlimited order listing", async () => {
+    const prevBanner = process.env.SHOW_STAGING_BANNER;
+    const prevSynth = process.env.IS_SYNTHETIC_ORDERS;
+
+    try {
+      delete process.env.SHOW_STAGING_BANNER;
+      delete process.env.IS_SYNTHETIC_ORDERS;
+      expect(isStagingBannerEnabled()).toBe(true);
+      expect(isSyntheticOrdersEnabled()).toBe(true);
+
+      process.env.SHOW_STAGING_BANNER = "false";
+      process.env.IS_SYNTHETIC_ORDERS = "false";
+      expect(isStagingBannerEnabled()).toBe(false);
+      expect(isSyntheticOrdersEnabled()).toBe(false);
+
+      const db = await createMemoryDbForTest();
+      await applyMigrationsAndBaseRoles(db);
+      await seedSyntheticCatalogue(db);
+
+      const liveOrder = await createGuestOrderAtomic(
+        {
+          idempotencyKey: "live_mode_flag_order_01",
+          locale: "th",
+          items: [{ variantId: "syn-prod-01-var-0", quantity: 1 }],
+          customer_name: "Live Flag Test",
+          customer_phone: "0812345678",
+          customer_email: "",
+          shipping_address_line: "10 Sukhumvit",
+          subdistrict: "Khlong Toei",
+          district: "Khlong Toei",
+          province: "Bangkok",
+          postal_code: "10110",
+          delivery_note: "",
+          order_note: "",
+        },
+        db
+      );
+      expect(liveOrder.ok).toBe(true);
+      if (!liveOrder.ok) return;
+      expect(liveOrder.order.is_synthetic_test).toBe(0);
+
+      const allOrders = await listAdminOrders(db, null);
+      expect(allOrders.length).toBe(1);
+    } finally {
+      if (prevBanner === undefined) delete process.env.SHOW_STAGING_BANNER;
+      else process.env.SHOW_STAGING_BANNER = prevBanner;
+      if (prevSynth === undefined) delete process.env.IS_SYNTHETIC_ORDERS;
+      else process.env.IS_SYNTHETIC_ORDERS = prevSynth;
+    }
+  });
+
+  it("configures metadataBase in RootLayout and removes unsafe-eval from production CSP", () => {
+    const layoutSrc = fs.readFileSync(path.resolve(process.cwd(), "src/app/layout.tsx"), "utf8");
+    expect(layoutSrc).toContain("metadataBase:");
+
+    const nextCfgSrc = fs.readFileSync(path.resolve(process.cwd(), "next.config.ts"), "utf8");
+    expect(nextCfgSrc).toContain("isProd");
+    expect(nextCfgSrc).toContain(`"script-src 'self' 'unsafe-inline'"`);
+  });
+});

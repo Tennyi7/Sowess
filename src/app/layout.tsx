@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { getPublicSiteOrigin } from "@/lib/seo";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(getPublicSiteOrigin()),
   title: {
     default: "SOWESS BKK — Sow the thought. Wear the truth.",
     template: "%s | SOWESS BKK",

@@ -12,6 +12,15 @@ export default async function AdminNewProductPage() {
   if (!exists) redirect("/admin/setup");
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin/login");
+  if (!admin.permissions.includes("products:write")) {
+    return (
+      <AdminShell>
+        <div className="border border-[#8F2D2D] bg-[#F9F2F2] p-6 text-sm text-[#8F2D2D]">
+          403 Forbidden — Missing <code>products:write</code> permission.
+        </div>
+      </AdminShell>
+    );
+  }
 
   return (
     <AdminShell>

@@ -113,7 +113,8 @@ export async function exportProductsCsv(dbArg?: DbAdapter): Promise<string> {
 }
 
 export async function exportOrdersCsv(dbArg?: DbAdapter): Promise<string> {
-  const orders = await listAdminOrders(dbArg);
+  // Pass limit=null so CSV export includes ALL orders without silent truncation
+  const orders = await listAdminOrders(dbArg, null);
   const headers = [
     "order_ref",
     "created_at_utc",

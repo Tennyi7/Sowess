@@ -63,8 +63,10 @@ export default async function AdminSettingsPage() {
             <strong className="text-[#111111]">Ship together when pre-order items are ready</strong>
           </p>
           <p className="text-[#595959]">
-            • Customer Accounts (D-05):{" "}
-            <strong className="text-[#111111]">Deferred until Custom Domain (Guest Checkout active)</strong>
+            • Customer Accounts (D-05 Revised):{" "}
+            <strong className="text-[#111111]">
+              Optional Customer Membership active (0 THB, Option A 15-min admin reset link) alongside Guest Checkout
+            </strong>
           </p>
         </div>
       </div>

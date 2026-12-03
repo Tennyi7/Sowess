@@ -114,3 +114,14 @@
 | 5 | **OpenNext Cloudflare Build + Wrangler Dry-Run** | สร้าง `.open-next/worker.js` สำเร็จ; **`Total Upload: 6732.39 KiB (6.57 MiB uncompressed) / gzip: 1358.95 KiB`** (ต่ำกว่าเพดาน 64 MiB ของ Workers Free มาก) | **PASS** |
 | 6 | **Live Standalone HTTP Check** | `/th/account/login` (`200`), `/en/account/register` (`200`), `/th/account` และ `/admin/customers` บล็อกผู้ไม่ล็อกอิน (redirect), `/robots.txt` บล็อก `/th/account` และ `/en/account`, `/th` ไม่มีคำว่า "Phase 3" และใช้ Manifesto Band `bg-[#000000]` + `mix-blend-lighten`, `/th/shop` ปรับช่องค้นหามือถือ `w-full sm:w-64 lg:w-56` แล้ว | **PASS** |
 | 7 | **Zero New Dependencies** | ไม่มีการเพิ่มแพ็กเกจหรือบริการเสียเงินใหม่ใดๆ (`package.json` และ `package-lock.json` คงเดิมจากฐาน 0 vulnerabilities, งบประมาณ 0 บาท) | **PASS** |
+
+---
+
+## 9. บันทึกผลการทดสอบจริง — Pre-Deployment Full-Phase Hardening (#1–#9 & Env Flags, 2026-12-03)
+
+| # | ชุดการทดสอบ | ผลลัพธ์จริง | สถานะ |
+| :-: | :--- | :--- | :---: |
+| 1 | **TypeScript (`npm run typecheck`)** | `tsc --noEmit` ผ่าน 0 errors | **PASS** |
+| 2 | **Vitest (`npm test` — ครบ 7 ไฟล์)** | ผ่านครบ **34/34** (`tests/pre-deploy-hardening.test.ts` 5/5 + `customer-membership` 6/6 + `phase6` 5/5 + `phase5` 4/4 + `phase4` 4/4 + `phase3` 5/5 + `phase2` 5/5): ยืนยัน RBAC ครบทุกหน้า Admin (`/admin`, `/admin/orders`, `/admin/orders/[id]`, `/admin/products*`, `/admin/settings`, `/admin/users`, `/admin/customers`), Storage fallback บน Workers คืน `STORAGE_UNCONFIGURED` (HTTP 503 ไม่ Crash 500), กันลด `preorder_cap_qty` ต่ำกว่ายอดจองแล้ว, ตรวจ Env Flags (`SHOW_STAGING_BANNER` / `IS_SYNTHETIC_ORDERS`), `metadataBase`, และ Production CSP ตัด `'unsafe-eval'` | **PASS** |
+| 3 | **Next.js 16.4.6 Production Build** | ผ่านครบ **37 routes** โดยไม่มีคำเตือน `metadataBase` | **PASS** |
+| 4 | **OpenNext Cloudflare Build + Wrangler Dry-Run** | สร้าง `.open-next/worker.js` สำเร็จ; **`Total Upload: 6759.01 KiB (6.60 MiB uncompressed) / gzip: 1361.87 KiB`** — ไม่มีการ Deploy สู่สาธารณะ, งบประมาณ **0 บาท** | **PASS** |
