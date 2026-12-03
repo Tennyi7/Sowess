@@ -57,3 +57,39 @@
    - ปิดสวิตช์รับชำระเงินใน `/admin/settings` ชั่วคราวหากจำเป็น และห้ามเปิด paid auto-upgrade โดยไม่ได้รับอนุมัติจากเจ้าของแบรนด์
 4. **Suspected Admin Compromise:**
    - ปิดบัญชีที่สงสัยใน `/admin/users` (ระบบเพิกถอน Session ทันที), ตรวจสอบ `audit_logs`, เปลี่ยนรหัสผ่านและหมุนเวียน `SESSION_SECRET`
+
+---
+
+## 4. คู่มือขึ้นเว็บ Staging Preview งบ 0 บาท (แบบที่ 1: GitHub Free + Cloudflare Free)
+
+> แนวทางนี้ใช้เฉพาะ Free Tier (**0 บาท ไม่ต้องผูกบัตรเครดิต**) และ Build บน Linux ผ่าน `.github/workflows/deploy-preview.yml` โดยคงโหมดปลอดภัย (`SHOW_STAGING_BANNER=true`, `IS_SYNTHETIC_ORDERS=true`, `payment_instructions.enabled=false`)
+
+### ขั้นตอนที่ 1: สร้าง Private Repo บน GitHub Free (0 บาท)
+1. สมัคร/เข้าสู่ระบบ https://github.com → กด **New repository**
+2. ตั้งชื่อ (เช่น `sowess-bkk-web`) → เลือก **Private** → **ไม่ต้องติ๊ก** Add README/gitignore → กด **Create repository**
+3. คัดลอก URL ของ Repo (เช่น `https://github.com/<username>/sowess-bkk-web.git`)
+
+### ขั้นตอนที่ 2: สร้าง Cloudflare D1 และ API Token บน Cloudflare Free (0 บาท ไม่ผูกบัตร)
+1. สมัคร/เข้าสู่ระบบ https://dash.cloudflare.com (เลือกแผน **Free**)
+2. จด **Account ID** (อยู่ด้านขวาในหน้า Workers & Pages)
+3. ไปที่ **Storage & Databases → D1 SQL Database → Create**
+   - ตั้งชื่อ: `sowess-bkk-preview` → กด **Create**
+   - คัดลอก **Database ID** (UUID)
+4. ไปที่ **My Profile → API Tokens → Create Token**
+   - เลือก Template **Edit Cloudflare Workers**
+   - ในส่วน **Permissions** กด **+ Add more** เพิ่ม: `Account` → `D1` → `Edit`
+   - กด **Continue to summary → Create Token** แล้วคัดลอก Token เก็บไว้ชั่วคราว (แสดงครั้งเดียว ห้ามแชร์ในแชท)
+
+### ขั้นตอนที่ 3: เชื่อม `database_id` และ Push โค้ดขึ้น GitHub
+1. อัปเดต `database_name` (`"sowess-bkk-preview"`) และ `database_id` ใน `wrangler.jsonc`
+2. เชื่อม Remote และ Push โค้ดขึ้น GitHub Private Repo
+
+### ขั้นตอนที่ 4: ใส่ 2 Secrets ใน GitHub และกด Deploy Preview (1 คลิก)
+1. ไปที่ GitHub Repo ของคุณ → **Settings → Secrets and variables → Actions → New repository secret**
+   - เพิ่ม Secret #1: `CLOUDFLARE_API_TOKEN` = *(API Token จากขั้นที่ 2)*
+   - เพิ่ม Secret #2: `CLOUDFLARE_ACCOUNT_ID` = *(Account ID จากขั้นที่ 2)*
+2. ไปที่แท็บ **Actions** → เลือก **Deploy Staging Preview (Cloudflare Workers Free — 0 THB)** → กด **Run workflow**
+   - รอบแรกให้ติ๊ก **`seed_synthetic_data = true`** เพื่อให้มีสินค้าจำลอง 6 ชิ้นแสดงทันที
+3. รอ ~2–3 นาที จะได้ URL `https://sowess-bkk-store.<subdomain>.workers.dev`
+4. เข้า `https://<preview-url>/admin/setup` ทันทีเพื่อตั้งรหัสผ่าน Owner Admin (≥ 12 ตัวอักษร)
+5. นำ URL จริงที่ได้ไปใส่ใน GitHub → **Settings → Secrets and variables → Actions → Variables → `APP_BASE_URL`** เพื่อให้ `sitemap.xml` / `robots.txt` / Open Graph ชี้โดเมนตรงเป๊ะในการ Deploy ครั้งถัดไป

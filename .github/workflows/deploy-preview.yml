@@ -1,0 +1,103 @@
+name: Deploy Staging Preview (Cloudflare Workers Free — 0 THB)
+
+on:
+  workflow_dispatch:
+    inputs:
+      seed_synthetic_data:
+        description: "Seed 6 synthetic sample products into D1 (tick true on first preview deploy)"
+        required: false
+        default: false
+        type: boolean
+      app_base_url:
+        description: "Optional Preview URL override (e.g. https://sowess-bkk-store.<subdomain>.workers.dev)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sowess-preview-deploy
+  cancel-in-progress: false
+
+jobs:
+  verify-and-deploy-preview:
+    name: Verify, Build (Linux) & Deploy Staging Preview
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run full Vitest suite (security, RBAC, membership, checkout)
+        run: npm test
+
+      - name: Validate Cloudflare configuration and secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID in GitHub Repository Secrets."
+            exit 1
+          fi
+          if grep -q "00000000-0000-0000-0000-000000000000" wrangler.jsonc; then
+            echo "::error::wrangler.jsonc still has the placeholder database_id (00000000-...). Replace it with your real Cloudflare D1 database_id first."
+            exit 1
+          fi
+          DB_NAME=$(node -e 'const fs=require("fs"); const cfg=JSON.parse(fs.readFileSync("wrangler.jsonc","utf8")); console.log(cfg.d1_databases[0].database_name);')
+          echo "D1_DB_NAME=$DB_NAME" >> "$GITHUB_ENV"
+          echo "Resolved Cloudflare D1 database name: $DB_NAME"
+
+      - name: Apply idempotent D1 schema and base RBAC roles
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx tsx scripts/generate-d1-sql.ts --schema --out /tmp/sowess-schema.sql
+          npx wrangler d1 execute "$D1_DB_NAME" --remote --yes --file=/tmp/sowess-schema.sql
+
+      - name: Seed synthetic sample products (optional, idempotent)
+        if: ${{ inputs.seed_synthetic_data == true }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx tsx scripts/generate-d1-sql.ts --seed --out /tmp/sowess-seed.sql
+          npx wrangler d1 execute "$D1_DB_NAME" --remote --yes --file=/tmp/sowess-seed.sql
+
+      - name: Build Next.js + OpenNext Cloudflare bundle (Linux)
+        env:
+          APP_BASE_URL: ${{ inputs.app_base_url || vars.APP_BASE_URL || '' }}
+          SHOW_STAGING_BANNER: "true"
+          IS_SYNTHETIC_ORDERS: "true"
+        run: npx opennextjs-cloudflare build
+
+      - name: Deploy Staging Preview to Cloudflare Workers Free
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          EFFECTIVE_BASE_URL: ${{ inputs.app_base_url || vars.APP_BASE_URL || '' }}
+        run: |
+          if [ -n "$EFFECTIVE_BASE_URL" ]; then
+            npx wrangler deploy \
+              --var "SHOW_STAGING_BANNER:true" \
+              --var "IS_SYNTHETIC_ORDERS:true" \
+              --var "APP_BASE_URL:${EFFECTIVE_BASE_URL}"
+          else
+            npx wrangler deploy \
+              --var "SHOW_STAGING_BANNER:true" \
+              --var "IS_SYNTHETIC_ORDERS:true"
+          fi

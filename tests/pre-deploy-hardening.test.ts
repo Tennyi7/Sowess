@@ -12,6 +12,10 @@ import {
   isStagingBannerEnabled,
   isSyntheticOrdersEnabled,
 } from "@/lib/runtime-config";
+import {
+  buildD1SchemaAndRolesSql,
+  buildD1SyntheticSeedSql,
+} from "@/lib/db/d1-sql-export";
 
 const VALID_PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 1]);
 
@@ -223,5 +227,26 @@ describe("Pre-Deployment Hardening — RBAC Page Guards, Graceful Workers Storag
     const nextCfgSrc = fs.readFileSync(path.resolve(process.cwd(), "next.config.ts"), "utf8");
     expect(nextCfgSrc).toContain("isProd");
     expect(nextCfgSrc).toContain(`"script-src 'self' 'unsafe-inline'"`);
+  });
+
+  it("generates idempotent Cloudflare D1 schema + synthetic seed SQL with 0 FK violations", async () => {
+    const schemaSql = await buildD1SchemaAndRolesSql();
+    const seedSql = await buildD1SyntheticSeedSql();
+
+    const freshDb = await createMemoryDbForTest();
+    await freshDb.exec(schemaSql);
+    await freshDb.exec(seedSql);
+    // Running seed a second time MUST remain idempotent (INSERT OR IGNORE)
+    await freshDb.exec(seedSql);
+
+    const roleCnt = await freshDb.get<{ c: number }>("SELECT COUNT(*) as c FROM roles");
+    const prodCnt = await freshDb.get<{ c: number }>("SELECT COUNT(*) as c FROM products");
+    const varCnt = await freshDb.get<{ c: number }>("SELECT COUNT(*) as c FROM product_variants");
+    const fkErrors = await freshDb.all("PRAGMA foreign_key_check");
+
+    expect(roleCnt?.c).toBe(4);
+    expect(prodCnt?.c).toBe(6);
+    expect(varCnt?.c).toBeGreaterThanOrEqual(10);
+    expect(fkErrors.length).toBe(0);
   });
 });
