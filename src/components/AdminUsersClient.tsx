@@ -7,6 +7,7 @@ import {
   createStaffAdminAction,
   resetStaffAdminPasswordAction,
   toggleAdminActiveAction,
+  updateAdminDisplayNameAction,
   type ActionState,
 } from "@/app/admin/actions";
 import type { AdminLocale } from "@/lib/admin-i18n";
@@ -195,6 +196,10 @@ export function AdminUserRowControls({
   isSelf: boolean;
   locale?: AdminLocale;
 }) {
+  const [nameState, nameAction, namePending] = useActionState(
+    updateAdminDisplayNameAction,
+    initialState
+  );
   const [roleState, roleAction, rolePending] = useActionState(changeAdminRoleAction, initialState);
   const [toggleState, toggleAction, togglePending] = useActionState(
     toggleAdminActiveAction,
@@ -204,12 +209,21 @@ export function AdminUserRowControls({
     resetStaffAdminPasswordAction,
     initialState
   );
+  const [showRename, setShowRename] = useState(false);
   const [showReset, setShowReset] = useState(false);
   const isTh = locale === "th";
 
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => setShowRename((v) => !v)}
+          className="h-8 border border-[#111111] bg-white px-2.5 font-mono-archival text-[10px] uppercase text-[#111111] hover:bg-[#0A0A0A] hover:text-white"
+        >
+          {isTh ? "แก้ชื่อ" : "Edit Name"}
+        </button>
+
         <form action={roleAction} className="inline-flex items-center gap-1.5">
           <input type="hidden" name="target_admin_id" value={user.id} />
           <select
@@ -266,6 +280,32 @@ export function AdminUserRowControls({
         )}
       </div>
 
+      {showRename && (
+        <form
+          action={nameAction}
+          className="flex flex-wrap items-center justify-end gap-2 border border-[#E2E1DD] bg-[#F7F6F3] p-2"
+        >
+          <input type="hidden" name="target_admin_id" value={user.id} />
+          <input
+            type="text"
+            name="display_name"
+            required
+            minLength={2}
+            maxLength={100}
+            defaultValue={user.display_name}
+            placeholder={isTh ? "ชื่อแสดงผลใหม่ (2–100 ตัวอักษร)" : "New display name (2–100 chars)"}
+            className="h-8 w-56 border border-[#E2E1DD] bg-white px-2 text-xs"
+          />
+          <button
+            type="submit"
+            disabled={namePending}
+            className="h-8 bg-[#0A0A0A] px-3 font-mono-archival text-[10px] uppercase text-white disabled:opacity-50"
+          >
+            {namePending ? "..." : isTh ? "บันทึกชื่อ" : "Save Name"}
+          </button>
+        </form>
+      )}
+
       {!isSelf && showReset && (
         <form
           action={resetAction}
@@ -290,14 +330,14 @@ export function AdminUserRowControls({
         </form>
       )}
 
-      {(roleState.error || toggleState.error || resetState.error) && (
+      {(nameState.error || roleState.error || toggleState.error || resetState.error) && (
         <p className="text-right text-[11px] text-[#8F2D2D]">
-          {roleState.error || toggleState.error || resetState.error}
+          {nameState.error || roleState.error || toggleState.error || resetState.error}
         </p>
       )}
-      {(roleState.success || toggleState.success || resetState.success) && (
+      {(nameState.success || roleState.success || toggleState.success || resetState.success) && (
         <p className="text-right text-[11px] text-[#244D36]">
-          {roleState.success || toggleState.success || resetState.success}
+          {nameState.success || roleState.success || toggleState.success || resetState.success}
         </p>
       )}
     </div>

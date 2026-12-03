@@ -21,6 +21,7 @@ import {
   setAdminSessionCookie,
   setAdminUserActiveStatus,
   STAFF_ROLE_CODES,
+  updateAdminUserDisplayName,
   updateAdminUserRole,
   type AdminRoleCode,
 } from "@/lib/auth/admin-auth";
@@ -705,6 +706,41 @@ export async function resetStaffAdminPasswordAction(
   return {
     success:
       "Password reset and target sessions revoked / รีเซ็ตรหัสผ่านและยกเลิกเซสชันเดิมเรียบร้อยแล้ว",
+  };
+}
+
+export async function updateAdminDisplayNameAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  let owner;
+  try {
+    owner = await requireAdminPermission("admins:manage");
+  } catch {
+    return { error: "Forbidden — Owner permission required." };
+  }
+
+  const targetAdminId = String(formData.get("target_admin_id") ?? "").trim();
+  const displayName = String(formData.get("display_name") ?? "").trim();
+  if (!targetAdminId) {
+    return { error: "Missing target admin ID." };
+  }
+  if (displayName.length < 2 || displayName.length > 100) {
+    return {
+      error: "Display name must be 2–100 characters / ชื่อแสดงผลต้องยาว 2–100 ตัวอักษร",
+    };
+  }
+
+  try {
+    await updateAdminUserDisplayName(owner.id, targetAdminId, displayName);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to update display name." };
+  }
+
+  revalidatePath("/admin", "layout");
+  revalidatePath("/admin/users");
+  return {
+    success: "Display name updated and audited / อัปเดตชื่อแสดงผลเรียบร้อยแล้ว",
   };
 }
 

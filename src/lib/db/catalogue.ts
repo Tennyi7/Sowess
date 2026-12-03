@@ -586,7 +586,54 @@ export interface AuditLogRow {
   created_at: string;
 }
 
+export interface EnrichedAuditLogRow extends AuditLogRow {
+  actor_display_name: string | null;
+  actor_email: string | null;
+  actor_role_code: string | null;
+}
+
 export async function listRecentAuditLogs(limit = 20, dbArg?: DbAdapter): Promise<AuditLogRow[]> {
   const db = dbArg ?? (await getDb());
   return db.all<AuditLogRow>("SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT ?", [limit]);
+}
+
+export async function listEnrichedAuditLogs(
+  options: {
+    limit?: number;
+    startUtcIso?: string | null;
+    endUtcIso?: string | null;
+  } = {},
+  dbArg?: DbAdapter
+): Promise<EnrichedAuditLogRow[]> {
+  const db = dbArg ?? (await getDb());
+  const clauses: string[] = [];
+  const params: SqlValue[] = [];
+
+  if (options.startUtcIso) {
+    clauses.push("a.created_at >= ?");
+    params.push(options.startUtcIso);
+  }
+  if (options.endUtcIso) {
+    clauses.push("a.created_at < ?");
+    params.push(options.endUtcIso);
+  }
+
+  const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+  const limit = options.limit ?? 50;
+  params.push(limit);
+
+  return db.all<EnrichedAuditLogRow>(
+    `SELECT a.*,
+            COALESCE(u.display_name, c.full_name) AS actor_display_name,
+            COALESCE(u.email, c.email) AS actor_email,
+            r.code AS actor_role_code
+     FROM audit_logs a
+     LEFT JOIN admin_users u ON a.actor_type = 'admin' AND u.id = a.actor_id
+     LEFT JOIN roles r ON r.id = u.role_id
+     LEFT JOIN customers c ON a.actor_type = 'customer' AND c.id = a.actor_id
+     ${whereSql}
+     ORDER BY a.created_at DESC
+     LIMIT ?`,
+    params
+  );
 }

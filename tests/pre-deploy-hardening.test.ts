@@ -10,9 +10,17 @@ import {
   createStaffAdminUser,
   getAdminFromSessionToken,
   resetStaffAdminPassword,
+  updateAdminUserDisplayName,
 } from "@/lib/auth/admin-auth";
 import { normalizeAdminLocale } from "@/lib/admin-i18n";
-import { updateVariantStockAndPriceAdmin } from "@/lib/db/catalogue";
+import {
+  formatBangkokDateTime,
+  getBangkokRangeUtcBounds,
+} from "@/lib/bangkok-time";
+import {
+  listEnrichedAuditLogs,
+  updateVariantStockAndPriceAdmin,
+} from "@/lib/db/catalogue";
 import { createGuestOrderAtomic, listAdminOrders } from "@/lib/db/orders";
 import { submitGuestPaymentSlip } from "@/lib/db/payments";
 import { createUnconfiguredStorageForTest } from "@/lib/storage/private-storage";
@@ -316,5 +324,77 @@ describe("Pre-Deployment Hardening — RBAC Page Guards, Graceful Workers Storag
     expect(await getAdminFromSessionToken(staffSes!.sessionToken, db)).toBeNull();
     expect(await authenticateAdmin("staff@sowess.local", "StaffInitPass123!", db)).toBeNull();
     expect(await authenticateAdmin("staff@sowess.local", "StaffResetPass789!", db)).not.toBeNull();
+  });
+
+  it("supports Owner display-name updates (self + staff), enriched Audit Logs with actor names, and exact Thailand (UTC+7) filter bounds", async () => {
+    // 1. Verify Thailand UTC+7 date range bounds and timestamp formatting
+    const dayBounds = getBangkokRangeUtcBounds({ range: "day", day: "2026-12-03" });
+    expect(dayBounds.startUtcIso).toBe("2026-12-02T17:00:00.000Z");
+    expect(dayBounds.endUtcIso).toBe("2026-12-03T17:00:00.000Z");
+
+    const monthBounds = getBangkokRangeUtcBounds({ range: "month", month: "2026-12" });
+    expect(monthBounds.startUtcIso).toBe("2026-11-30T17:00:00.000Z");
+    expect(monthBounds.endUtcIso).toBe("2026-12-31T17:00:00.000Z");
+
+    const yearBounds = getBangkokRangeUtcBounds({ range: "year", year: "2026" });
+    expect(yearBounds.startUtcIso).toBe("2025-12-31T17:00:00.000Z");
+    expect(yearBounds.endUtcIso).toBe("2026-12-31T17:00:00.000Z");
+
+    expect(formatBangkokDateTime("2026-12-03T15:17:49.559Z")).toBe(
+      "2026-12-03 22:17:49 (ICT)"
+    );
+
+    // 2. Owner renames self + staff, rejects < 2 chars, and enriches audit logs with display name
+    const db = await createMemoryDbForTest();
+    await applyMigrationsAndBaseRoles(db);
+
+    const owner = await createInitialOwnerAdmin(
+      { email: "owner@sowess.local", displayName: "Initial Owner", password: "OwnerInitPass123!" },
+      db
+    );
+    const staff = await createStaffAdminUser(
+      owner.id,
+      {
+        email: "fulfil@sowess.local",
+        displayName: "Fulfilment A",
+        roleCode: "order_fulfilment",
+        password: "StaffInitPass123!",
+      },
+      db
+    );
+
+    await expect(updateAdminUserDisplayName(owner.id, owner.id, "X", db)).rejects.toThrow(
+      "between 2 and 100"
+    );
+
+    await updateAdminUserDisplayName(owner.id, owner.id, "Ten Owner", db);
+    await updateAdminUserDisplayName(owner.id, staff.id, "Somchai Fulfilment", db);
+
+    const logs = await listEnrichedAuditLogs({ limit: 20 }, db);
+    const renameLogs = logs.filter((l) => l.action === "ADMIN_NAME_UPDATED");
+    expect(renameLogs.length).toBe(2);
+
+    const ownerRenameLog = renameLogs.find((l) => l.entity_id === owner.id);
+    const staffRenameLog = renameLogs.find((l) => l.entity_id === staff.id);
+    expect(ownerRenameLog?.actor_display_name).toBe("Ten Owner");
+    expect(ownerRenameLog?.actor_role_code).toBe("owner");
+    expect(ownerRenameLog?.before_json).toContain("Initial Owner");
+    expect(ownerRenameLog?.after_json).toContain("Ten Owner");
+
+    expect(staffRenameLog?.actor_display_name).toBe("Ten Owner");
+    expect(staffRenameLog?.actor_role_code).toBe("owner");
+    expect(staffRenameLog?.before_json).toContain("Fulfilment A");
+    expect(staffRenameLog?.after_json).toContain("Somchai Fulfilment");
+
+    // 3. Date-range filtering in listEnrichedAuditLogs excludes logs outside range
+    const emptyPast = await listEnrichedAuditLogs(
+      {
+        limit: 20,
+        startUtcIso: "2020-01-01T00:00:00.000Z",
+        endUtcIso: "2020-01-02T00:00:00.000Z",
+      },
+      db
+    );
+    expect(emptyPast.length).toBe(0);
   });
 });

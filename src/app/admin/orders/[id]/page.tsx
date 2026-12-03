@@ -8,6 +8,7 @@ import {
 } from "@/components/AdminOrderReviewControls";
 import { getAdminLocale, tAdmin } from "@/lib/admin-i18n";
 import { getCurrentAdmin, hasAnyAdminUser } from "@/lib/auth/admin-auth";
+import { formatBangkokDateTime } from "@/lib/bangkok-time";
 import { getOrderFullDetailForAdmin } from "@/lib/db/payments";
 import { formatThb } from "@/lib/money";
 
@@ -192,7 +193,7 @@ export default async function AdminOrderDetailPage({
                 <ul className="divide-y divide-[#F2F1ED]">
                   {auditLogs.map((log) => (
                     <li key={log.id} className="py-2 font-mono-archival text-[11px]">
-                      <span className="text-[#595959]">{log.created_at}</span> —{" "}
+                      <span className="text-[#595959]">{formatBangkokDateTime(log.created_at)}</span> —{" "}
                       <strong className="text-[#111111]">{log.action}</strong> ({log.actor_type}:{" "}
                       {log.actor_id})
                     </li>

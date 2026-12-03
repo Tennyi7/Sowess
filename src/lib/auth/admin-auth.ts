@@ -628,3 +628,45 @@ export async function resetStaffAdminPassword(
     );
   });
 }
+
+/**
+ * Lets an Owner Admin (`admins:manage`) update their own display name or any staff admin's display name.
+ */
+export async function updateAdminUserDisplayName(
+  actorOwnerId: string,
+  targetAdminId: string,
+  newDisplayName: string,
+  dbArg?: DbAdapter
+): Promise<void> {
+  const cleaned = newDisplayName.trim();
+  if (cleaned.length < 2 || cleaned.length > 100) {
+    throw new Error("Display name must be between 2 and 100 characters.");
+  }
+
+  const db = dbArg ?? (await getDb());
+  const target = await db.get<{ id: string; display_name: string }>(
+    "SELECT id, display_name FROM admin_users WHERE id = ?",
+    [targetAdminId]
+  );
+  if (!target) throw new Error("Admin user not found.");
+  if (target.display_name === cleaned) return;
+
+  const now = new Date().toISOString();
+  await db.run(
+    "UPDATE admin_users SET display_name = ?, updated_at = ? WHERE id = ?",
+    [cleaned, now, targetAdminId]
+  );
+
+  await recordAuditLog(
+    {
+      actorType: "admin",
+      actorId: actorOwnerId,
+      action: "ADMIN_NAME_UPDATED",
+      entityType: "admin_user",
+      entityId: targetAdminId,
+      beforeJson: JSON.stringify({ display_name: target.display_name }),
+      afterJson: JSON.stringify({ display_name: cleaned }),
+    },
+    db
+  );
+}

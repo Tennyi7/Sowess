@@ -1,47 +1,95 @@
 import React from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AdminAuditLogTable } from "@/components/AdminAuditLogTable";
+import { AdminOverviewFilter } from "@/components/AdminOverviewFilter";
 import { AdminShell } from "@/components/AdminShell";
 import { AdminChangeOwnPasswordForm } from "@/components/AdminUsersClient";
 import { getAdminLocale, tAdmin } from "@/lib/admin-i18n";
 import { getCurrentAdmin, hasAnyAdminUser } from "@/lib/auth/admin-auth";
 import {
+  getBangkokRangeUtcBounds,
+  getBangkokTodayParts,
+  type OverviewRangeMode,
+} from "@/lib/bangkok-time";
+import {
   computeVariantAvailableReady,
   listAdminProducts,
-  listRecentAuditLogs,
+  listEnrichedAuditLogs,
 } from "@/lib/db/catalogue";
 import { listAdminOrders } from "@/lib/db/orders";
 import { formatThb } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminOverviewPage() {
+function parseRangeMode(raw?: string): OverviewRangeMode {
+  if (raw === "year" || raw === "month" || raw === "day") return raw;
+  return "all";
+}
+
+export default async function AdminOverviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ range?: string; year?: string; month?: string; day?: string }>;
+}) {
   const exists = await hasAnyAdminUser();
   if (!exists) redirect("/admin/setup");
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin/login");
+
+  const query = await searchParams;
+  const today = getBangkokTodayParts();
+  const rangeMode = parseRangeMode(query.range);
+  const selectedYear = query.year && /^\d{4}$/.test(query.year) ? query.year : today.year;
+  const selectedMonth = query.month && /^\d{4}-\d{2}$/.test(query.month) ? query.month : today.month;
+  const selectedDay = query.day && /^\d{4}-\d{2}-\d{2}$/.test(query.day) ? query.day : today.day;
+
+  const bounds = getBangkokRangeUtcBounds({
+    range: rangeMode,
+    year: selectedYear,
+    month: selectedMonth,
+    day: selectedDay,
+  });
 
   const locale = await getAdminLocale();
   const canReadOrders = admin.permissions.includes("orders:read");
   const canWriteProducts = admin.permissions.includes("products:write");
   const canViewAuditLogs = admin.permissions.includes("admins:manage");
 
-  const [products, orders, auditLogs] = await Promise.all([
+  const [products, allOrders, auditLogs] = await Promise.all([
     canWriteProducts ? listAdminProducts() : Promise.resolve([]),
-    canReadOrders ? listAdminOrders() : Promise.resolve([]),
-    canViewAuditLogs ? listRecentAuditLogs(10) : Promise.resolve([]),
+    canReadOrders ? listAdminOrders(undefined, null) : Promise.resolve([]),
+    canViewAuditLogs
+      ? listEnrichedAuditLogs({
+          limit: 50,
+          startUtcIso: bounds.startUtcIso,
+          endUtcIso: bounds.endUtcIso,
+        })
+      : Promise.resolve([]),
   ]);
 
-  const pendingPaymentReviews = orders.filter((o) => o.payment_status === "payment_review").length;
-  const grossOrderSatang = orders
+  const filteredOrders = allOrders.filter((o) => {
+    if (bounds.startUtcIso && o.created_at < bounds.startUtcIso) return false;
+    if (bounds.endUtcIso && o.created_at >= bounds.endUtcIso) return false;
+    return true;
+  });
+
+  const pendingPaymentReviews = filteredOrders.filter(
+    (o) => o.payment_status === "payment_review"
+  ).length;
+  const grossOrderSatang = filteredOrders
     .filter((o) => o.fulfilment_status !== "cancelled")
     .reduce((sum, o) => sum + o.grand_total_satang, 0);
   const lowStockVariants = products.flatMap((p) =>
-    p.variants.filter((v) => v.is_active === 1 && v.preorder_enabled === 0 && computeVariantAvailableReady(v) <= 3)
+    p.variants.filter(
+      (v) => v.is_active === 1 && v.preorder_enabled === 0 && computeVariantAvailableReady(v) <= 3
+    )
   ).length;
   const preorderVariants = products.flatMap((p) =>
     p.variants.filter((v) => v.is_active === 1 && v.preorder_enabled === 1)
   ).length;
+
+  const activePeriodLabel = locale === "th" ? bounds.labelTh : bounds.labelEn;
 
   return (
     <AdminShell>
@@ -68,7 +116,7 @@ export default async function AdminOverviewPage() {
                 href="/admin/orders"
                 className="inline-flex h-10 items-center border border-[#111111] bg-white px-4 font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#111111] hover:bg-[#ECEBE8]"
               >
-                {tAdmin(locale, "คำสั่งซื้อ", "Orders")} ({orders.length})
+                {tAdmin(locale, "คำสั่งซื้อทั้งหมด", "All Orders")} ({allOrders.length})
               </Link>
             )}
             {canWriteProducts && (
@@ -82,11 +130,37 @@ export default async function AdminOverviewPage() {
           </div>
         </div>
 
+        {/* Thailand-time (UTC+7) Date Range Filter */}
+        <AdminOverviewFilter
+          key={`${rangeMode}-${selectedYear}-${selectedMonth}-${selectedDay}`}
+          locale={locale}
+          currentRange={rangeMode}
+          selectedYear={selectedYear}
+          selectedMonth={selectedMonth}
+          selectedDay={selectedDay}
+          todayYear={today.year}
+          todayMonth={today.month}
+          todayDay={today.day}
+          activeLabel={activePeriodLabel}
+        />
+
         {/* Summary Cards (Scoped by Role Permissions) */}
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
           {canReadOrders && (
             <>
-              <Link href="/admin/orders" className="border border-[#E2E1DD] bg-white p-5 hover:border-[#111111]">
+              <Link
+                href="/admin/orders"
+                className="border border-[#E2E1DD] bg-white p-5 hover:border-[#111111]"
+              >
+                <p className="font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#595959]">
+                  {tAdmin(locale, "คำสั่งซื้อ (ช่วงที่เลือก)", "Orders (Period)")}
+                </p>
+                <p className="mt-2 font-display text-3xl font-semibold">{filteredOrders.length}</p>
+              </Link>
+              <Link
+                href="/admin/orders"
+                className="border border-[#E2E1DD] bg-white p-5 hover:border-[#111111]"
+              >
                 <p className="font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#595959]">
                   {tAdmin(locale, "สลิปรอตรวจสอบ", "Pending Slip Reviews")}
                 </p>
@@ -106,13 +180,13 @@ export default async function AdminOverviewPage() {
             <>
               <div className="border border-[#E2E1DD] bg-white p-5">
                 <p className="font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#595959]">
-                  {tAdmin(locale, "พร้อมส่งใกล้หมด (≤ 3)", "Low-Stock Ready Variants")}
+                  {tAdmin(locale, "พร้อมส่งใกล้หมด (สต็อกปัจจุบัน)", "Low-Stock Ready (Live)")}
                 </p>
                 <p className="mt-2 font-display text-3xl font-semibold">{lowStockVariants}</p>
               </div>
               <div className="border border-[#E2E1DD] bg-white p-5">
                 <p className="font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#595959]">
-                  {tAdmin(locale, "ตัวเลือกพรีออเดอร์ที่เปิดอยู่", "Active Pre-Order Variants")}
+                  {tAdmin(locale, "พรีออเดอร์ที่เปิดอยู่ (ปัจจุบัน)", "Active Pre-Order (Live)")}
                 </p>
                 <p className="mt-2 font-display text-3xl font-semibold">{preorderVariants}</p>
               </div>
@@ -123,10 +197,20 @@ export default async function AdminOverviewPage() {
         {/* Recent Audit Logs (Owner-only per Privacy Data Map) */}
         {canViewAuditLogs && (
           <div className="border border-[#E2E1DD] bg-white p-6">
-            <div className="flex items-center justify-between border-b border-[#E2E1DD] pb-3">
-              <h2 className="font-display text-base font-semibold uppercase tracking-[0.04em]">
-                {tAdmin(locale, "บันทึกกิจกรรมล่าสุด (Audit Logs)", "Recent Audit Logs")}
-              </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E1DD] pb-3">
+              <div>
+                <h2 className="font-display text-base font-semibold uppercase tracking-[0.04em]">
+                  {tAdmin(locale, "บันทึกกิจกรรมล่าสุด (Audit Logs)", "Recent Audit Logs")} (
+                  {auditLogs.length})
+                </h2>
+                <p className="mt-0.5 text-[11px] text-[#595959]">
+                  {tAdmin(
+                    locale,
+                    `แสดงสูงสุด 50 รายการล่าสุดในช่วง: ${bounds.labelTh} — กด "ดูรายละเอียด" เพื่อตรวจสอบข้อมูลก่อน/หลังแก้ไข`,
+                    `Showing up to 50 latest events for: ${bounds.labelEn} — click "Details" to inspect before/after snapshots.`
+                  )}
+                </p>
+              </div>
               <Link
                 href="/admin/products"
                 className="font-mono-archival text-[11px] tracking-[0.1em] uppercase underline underline-offset-4"
@@ -135,38 +219,7 @@ export default async function AdminOverviewPage() {
               </Link>
             </div>
 
-            {auditLogs.length === 0 ? (
-              <p className="mt-4 text-xs text-[#595959]">
-                {tAdmin(locale, "ยังไม่มีบันทึกกิจกรรม", "No audit events recorded yet.")}
-              </p>
-            ) : (
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#E2E1DD] font-mono-archival text-[10px] uppercase text-[#595959]">
-                    <tr>
-                      <th className="py-2 pr-4">{tAdmin(locale, "เวลา (UTC)", "Time (UTC)")}</th>
-                      <th className="py-2 pr-4">{tAdmin(locale, "การกระทำ", "Action")}</th>
-                      <th className="py-2 pr-4">{tAdmin(locale, "รายการ", "Entity")}</th>
-                      <th className="py-2">{tAdmin(locale, "ผู้ดำเนินการ", "Actor")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#F2F1ED]">
-                    {auditLogs.map((log) => (
-                      <tr key={log.id}>
-                        <td className="py-2.5 pr-4 font-mono-archival text-[11px] text-[#595959]">
-                          {log.created_at}
-                        </td>
-                        <td className="py-2.5 pr-4 font-mono-archival font-medium">{log.action}</td>
-                        <td className="py-2.5 pr-4 text-[#595959]">
-                          {log.entity_type} ({log.entity_id})
-                        </td>
-                        <td className="py-2.5 font-mono-archival text-[11px]">{log.actor_id}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <AdminAuditLogTable logs={auditLogs} locale={locale} />
           </div>
         )}
 
