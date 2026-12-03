@@ -1,4 +1,4 @@
-import { getDb, type DbAdapter } from "@/lib/db/adapter";
+import { getDb, queryInChunks, type DbAdapter } from "@/lib/db/adapter";
 import {
   generateRandomHex,
   recordAuditLog,
@@ -211,7 +211,7 @@ export async function releaseExpiredReservations(
   return db.withTransaction(async (tx) => {
     const expiredOrders = await tx.all<{ id: string }>(
       `SELECT id FROM orders
-       WHERE payment_status = 'awaiting_payment'
+       WHERE payment_status IN ('awaiting_payment', 'rejected')
          AND fulfilment_status = 'unfulfilled'
          AND reservation_expires_at IS NOT NULL
          AND reservation_expires_at <= ?`,
@@ -224,7 +224,9 @@ export async function releaseExpiredReservations(
       const cancelRes = await tx.run(
         `UPDATE orders
          SET fulfilment_status = 'cancelled', updated_at = ?
-         WHERE id = ? AND payment_status = 'awaiting_payment' AND fulfilment_status = 'unfulfilled'`,
+         WHERE id = ?
+           AND payment_status IN ('awaiting_payment', 'rejected')
+           AND fulfilment_status = 'unfulfilled'`,
         [nowIso, ord.id]
       );
       if (cancelRes.changes !== 1) continue;
@@ -434,7 +436,7 @@ export type CreateGuestOrderResult =
     }
   | {
       ok: false;
-      code: "INSUFFICIENT_STOCK" | "PRODUCT_INACTIVE" | "EMPTY_CART";
+      code: "INSUFFICIENT_STOCK" | "PRODUCT_INACTIVE" | "EMPTY_CART" | "INVALID_CART";
       message: string;
       failedSku?: string;
     };
@@ -501,222 +503,257 @@ export async function createGuestOrderAtomic(
     let hasPreOrder = false;
 
     for (const item of items) {
-      const variant = await tx.get<ProductVariantRow>(
-        "SELECT * FROM product_variants WHERE id = ?",
-        [item.variantId]
-      );
-      if (!variant || variant.is_active !== 1) {
-        await compensateReservations();
+      if (item.quantity > 20) {
         return {
           ok: false,
-          code: "PRODUCT_INACTIVE",
-          message: "One or more selected variants are no longer available.",
-          failedSku: variant?.sku,
+          code: "INVALID_CART",
+          message: "Maximum quantity per variant is 20 units per order.",
         };
       }
+    }
 
-      const product = await tx.get<ProductRow>("SELECT * FROM products WHERE id = ?", [
-        variant.product_id,
-      ]);
-      if (!product || product.status !== "active") {
-        await compensateReservations();
-        return {
-          ok: false,
-          code: "PRODUCT_INACTIVE",
-          message: "One or more products are no longer active.",
-          failedSku: variant.sku,
-        };
-      }
+    try {
+      for (const item of items) {
+        const variant = await tx.get<ProductVariantRow>(
+          "SELECT * FROM product_variants WHERE id = ?",
+          [item.variantId]
+        );
+        if (!variant || variant.is_active !== 1) {
+          await compensateReservations();
+          return {
+            ok: false,
+            code: "PRODUCT_INACTIVE",
+            message: "One or more selected variants are no longer available.",
+            failedSku: variant?.sku,
+          };
+        }
 
-      // 2. Atomic Ready-to-Ship Reservation Attempt first
-      let allocatedType: "ready_to_ship" | "pre_order" | null = null;
-      const readyRes = await tx.run(
-        `UPDATE product_variants
-         SET reserved_qty = reserved_qty + ?, updated_at = ?
-         WHERE id = ?
-           AND is_active = 1
-           AND (ready_stock_qty - reserved_qty) >= ?`,
-        [item.quantity, nowIso, variant.id, item.quantity]
-      );
+        const product = await tx.get<ProductRow>("SELECT * FROM products WHERE id = ?", [
+          variant.product_id,
+        ]);
+        if (!product || product.status !== "active") {
+          await compensateReservations();
+          return {
+            ok: false,
+            code: "PRODUCT_INACTIVE",
+            message: "One or more products are no longer active.",
+            failedSku: variant.sku,
+          };
+        }
 
-      if (readyRes.changes === 1) {
-        allocatedType = "ready_to_ship";
-        hasReadyToShip = true;
-        reservedOps.push({ variantId: variant.id, qty: item.quantity, type: "ready_to_ship" });
-      } else if (variant.preorder_enabled === 1) {
-        // 3. Atomic Pre-Order Cap Allocation Attempt
-        const preRes = await tx.run(
+        // 2. Atomic Ready-to-Ship Reservation Attempt first
+        let allocatedType: "ready_to_ship" | "pre_order" | null = null;
+        const readyRes = await tx.run(
           `UPDATE product_variants
-           SET preorder_ordered_qty = preorder_ordered_qty + ?, updated_at = ?
+           SET reserved_qty = reserved_qty + ?, updated_at = ?
            WHERE id = ?
              AND is_active = 1
-             AND preorder_enabled = 1
-             AND (preorder_cap_qty IS NULL OR (preorder_cap_qty - preorder_ordered_qty) >= ?)`,
+             AND (ready_stock_qty - reserved_qty) >= ?`,
           [item.quantity, nowIso, variant.id, item.quantity]
         );
-        if (preRes.changes === 1) {
-          allocatedType = "pre_order";
-          hasPreOrder = true;
-          reservedOps.push({ variantId: variant.id, qty: item.quantity, type: "pre_order" });
+
+        if (readyRes.changes === 1) {
+          allocatedType = "ready_to_ship";
+          hasReadyToShip = true;
+          reservedOps.push({ variantId: variant.id, qty: item.quantity, type: "ready_to_ship" });
+        } else if (variant.preorder_enabled === 1) {
+          // 3. Atomic Pre-Order Cap Allocation Attempt
+          const preRes = await tx.run(
+            `UPDATE product_variants
+             SET preorder_ordered_qty = preorder_ordered_qty + ?, updated_at = ?
+             WHERE id = ?
+               AND is_active = 1
+               AND preorder_enabled = 1
+               AND (preorder_cap_qty IS NULL OR (preorder_cap_qty - preorder_ordered_qty) >= ?)`,
+            [item.quantity, nowIso, variant.id, item.quantity]
+          );
+          if (preRes.changes === 1) {
+            allocatedType = "pre_order";
+            hasPreOrder = true;
+            reservedOps.push({ variantId: variant.id, qty: item.quantity, type: "pre_order" });
+          }
         }
+
+        if (!allocatedType) {
+          await compensateReservations();
+          return {
+            ok: false,
+            code: "INSUFFICIENT_STOCK",
+            message: `Insufficient stock or pre-order allocation for SKU ${variant.sku}.`,
+            failedSku: variant.sku,
+          };
+        }
+
+        const lineTotal = variant.price_satang * item.quantity;
+        subtotalSatang += lineTotal;
+
+        preparedOrderItems.push({
+          product_id: product.id,
+          variant_id: variant.id,
+          product_title_th: product.title_th,
+          product_title_en: product.title_en,
+          sku: variant.sku,
+          variant_label_th: `${variant.color_th} / ${variant.size}`,
+          variant_label_en: `${variant.color_en} / ${variant.size}`,
+          fulfilment_type: allocatedType,
+          preorder_eta_snapshot_th: allocatedType === "pre_order" ? variant.preorder_eta_th : "",
+          preorder_eta_snapshot_en: allocatedType === "pre_order" ? variant.preorder_eta_en : "",
+          unit_price_satang: variant.price_satang,
+          quantity: item.quantity,
+          line_total_satang: lineTotal,
+        });
       }
 
-      if (!allocatedType) {
-        await compensateReservations();
-        return {
-          ok: false,
-          code: "INSUFFICIENT_STOCK",
-          message: `Insufficient stock or pre-order allocation for SKU ${variant.sku}.`,
-          failedSku: variant.sku,
-        };
-      }
+      // 4. Server-calculated totals & non-sequential reference + hashed guest token
+      const shippingSatang = config.shippingFlatRateSatang;
+      const discountSatang = 0;
+      const grandTotalSatang = subtotalSatang + shippingSatang - discountSatang;
+      const isMixedCart = hasReadyToShip && hasPreOrder ? 1 : 0;
 
-      const lineTotal = variant.price_satang * item.quantity;
-      subtotalSatang += lineTotal;
+      // Set 2-hour reservation expiry (D-03) on unpaid orders holding stock/allocation
+      const reservationExpiresAt = new Date(
+        nowDate.getTime() + config.reservationTtlMinutes * 60 * 1000
+      ).toISOString();
 
-      preparedOrderItems.push({
-        product_id: product.id,
-        variant_id: variant.id,
-        product_title_th: product.title_th,
-        product_title_en: product.title_en,
-        sku: variant.sku,
-        variant_label_th: `${variant.color_th} / ${variant.size}`,
-        variant_label_en: `${variant.color_en} / ${variant.size}`,
-        fulfilment_type: allocatedType,
-        preorder_eta_snapshot_th: allocatedType === "pre_order" ? variant.preorder_eta_th : "",
-        preorder_eta_snapshot_en: allocatedType === "pre_order" ? variant.preorder_eta_en : "",
-        unit_price_satang: variant.price_satang,
-        quantity: item.quantity,
-        line_total_satang: lineTotal,
-      });
-    }
+      const orderId = `ord-${generateRandomHex(8)}`;
+      const orderRef = `SW-${generateRandomHex(4).toUpperCase()}`;
+      const guestToken = generateRandomHex(32);
+      const guestTokenHash = await sha256Hex(guestToken);
 
-    // 4. Server-calculated totals & non-sequential reference + hashed guest token
-    const shippingSatang = config.shippingFlatRateSatang;
-    const discountSatang = 0;
-    const grandTotalSatang = subtotalSatang + shippingSatang - discountSatang;
-    const isMixedCart = hasReadyToShip && hasPreOrder ? 1 : 0;
+      const isSyntheticFlag = isSyntheticOrdersEnabled() ? 1 : 0;
 
-    // Set 2-hour reservation expiry (D-03) on unpaid orders holding stock/allocation
-    const reservationExpiresAt = new Date(
-      nowDate.getTime() + config.reservationTtlMinutes * 60 * 1000
-    ).toISOString();
-
-    const orderId = `ord-${generateRandomHex(8)}`;
-    const orderRef = `SW-${generateRandomHex(4).toUpperCase()}`;
-    const guestToken = generateRandomHex(32);
-    const guestTokenHash = await sha256Hex(guestToken);
-
-    const isSyntheticFlag = isSyntheticOrdersEnabled() ? 1 : 0;
-
-    await tx.run(
-      `INSERT INTO orders (
-        id, order_ref, customer_id, guest_token_hash, idempotency_key, locale,
-        payment_status, fulfilment_status, is_mixed_cart, mixed_cart_policy,
-        subtotal_satang, shipping_satang, discount_satang, grand_total_satang,
-        customer_name, customer_phone, customer_email,
-        shipping_address_line, subdistrict, district, province, postal_code,
-        delivery_note, order_note, reservation_expires_at, is_synthetic_test,
-        created_at, updated_at
-      ) VALUES (
-        ?, ?, ?, ?, ?, ?,
-        'awaiting_payment', 'unfulfilled', ?, ?,
-        ?, ?, ?, ?,
-        ?, ?, ?,
-        ?, ?, ?, ?, ?,
-        ?, ?, ?, ?,
-        ?, ?
-      )`,
-      [
-        orderId,
-        orderRef,
-        input.customer_id ?? null,
-        guestTokenHash,
-        input.idempotencyKey,
-        input.locale,
-        isMixedCart,
-        MIXED_CART_POLICY,
-        subtotalSatang,
-        shippingSatang,
-        discountSatang,
-        grandTotalSatang,
-        input.customer_name,
-        input.customer_phone,
-        input.customer_email,
-        input.shipping_address_line,
-        input.subdistrict,
-        input.district,
-        input.province,
-        input.postal_code,
-        input.delivery_note,
-        input.order_note,
-        reservationExpiresAt,
-        isSyntheticFlag,
-        nowIso,
-        nowIso,
-      ]
-    );
-
-    const insertedItems: OrderItemRow[] = [];
-    for (const oi of preparedOrderItems) {
-      const itemId = `item-${generateRandomHex(8)}`;
       await tx.run(
-        `INSERT INTO order_items (
-          id, order_id, product_id, variant_id,
-          product_title_th, product_title_en, sku,
-          variant_label_th, variant_label_en, fulfilment_type,
-          preorder_eta_snapshot_th, preorder_eta_snapshot_en,
-          unit_price_satang, quantity, line_total_satang
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO orders (
+          id, order_ref, customer_id, guest_token_hash, idempotency_key, locale,
+          payment_status, fulfilment_status, is_mixed_cart, mixed_cart_policy,
+          subtotal_satang, shipping_satang, discount_satang, grand_total_satang,
+          customer_name, customer_phone, customer_email,
+          shipping_address_line, subdistrict, district, province, postal_code,
+          delivery_note, order_note, reservation_expires_at, is_synthetic_test,
+          created_at, updated_at
+        ) VALUES (
+          ?, ?, ?, ?, ?, ?,
+          'awaiting_payment', 'unfulfilled', ?, ?,
+          ?, ?, ?, ?,
+          ?, ?, ?,
+          ?, ?, ?, ?, ?,
+          ?, ?, ?, ?,
+          ?, ?
+        )`,
         [
-          itemId,
           orderId,
-          oi.product_id,
-          oi.variant_id,
-          oi.product_title_th,
-          oi.product_title_en,
-          oi.sku,
-          oi.variant_label_th,
-          oi.variant_label_en,
-          oi.fulfilment_type,
-          oi.preorder_eta_snapshot_th,
-          oi.preorder_eta_snapshot_en,
-          oi.unit_price_satang,
-          oi.quantity,
-          oi.line_total_satang,
+          orderRef,
+          input.customer_id ?? null,
+          guestTokenHash,
+          input.idempotencyKey,
+          input.locale,
+          isMixedCart,
+          MIXED_CART_POLICY,
+          subtotalSatang,
+          shippingSatang,
+          discountSatang,
+          grandTotalSatang,
+          input.customer_name,
+          input.customer_phone,
+          input.customer_email,
+          input.shipping_address_line,
+          input.subdistrict,
+          input.district,
+          input.province,
+          input.postal_code,
+          input.delivery_note,
+          input.order_note,
+          reservationExpiresAt,
+          isSyntheticFlag,
+          nowIso,
+          nowIso,
         ]
       );
-      insertedItems.push({ id: itemId, order_id: orderId, ...oi });
+
+      const insertedItems: OrderItemRow[] = [];
+      for (const oi of preparedOrderItems) {
+        const itemId = `item-${generateRandomHex(8)}`;
+        await tx.run(
+          `INSERT INTO order_items (
+            id, order_id, product_id, variant_id,
+            product_title_th, product_title_en, sku,
+            variant_label_th, variant_label_en, fulfilment_type,
+            preorder_eta_snapshot_th, preorder_eta_snapshot_en,
+            unit_price_satang, quantity, line_total_satang
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            itemId,
+            orderId,
+            oi.product_id,
+            oi.variant_id,
+            oi.product_title_th,
+            oi.product_title_en,
+            oi.sku,
+            oi.variant_label_th,
+            oi.variant_label_en,
+            oi.fulfilment_type,
+            oi.preorder_eta_snapshot_th,
+            oi.preorder_eta_snapshot_en,
+            oi.unit_price_satang,
+            oi.quantity,
+            oi.line_total_satang,
+          ]
+        );
+        insertedItems.push({ id: itemId, order_id: orderId, ...oi });
+      }
+
+      await recordAuditLog(
+        {
+          actorType: "customer",
+          actorId: input.customer_id ?? "guest",
+          action: "ORDER_CREATED",
+          entityType: "order",
+          entityId: orderId,
+          afterJson: JSON.stringify({
+            order_ref: orderRef,
+            grand_total_satang: grandTotalSatang,
+            is_mixed_cart: isMixedCart,
+            item_count: insertedItems.length,
+          }),
+        },
+        tx
+      );
+
+      const createdOrder = (await tx.get<OrderRow>("SELECT * FROM orders WHERE id = ?", [
+        orderId,
+      ]))!;
+
+      return {
+        ok: true,
+        idempotentHit: false,
+        orderRef,
+        guestToken,
+        order: { ...createdOrder, items: insertedItems },
+      };
+    } catch (err) {
+      // Ensure reserved stock/pre-order allocations are NEVER leaked on D1 if INSERT fails
+      await compensateReservations();
+      const message = err instanceof Error ? err.message : "";
+      if (message.includes("idempotency_key")) {
+        const raced = await tx.get<OrderRow>("SELECT * FROM orders WHERE idempotency_key = ?", [
+          input.idempotencyKey,
+        ]);
+        if (raced) {
+          const racedItems = await tx.all<OrderItemRow>(
+            "SELECT * FROM order_items WHERE order_id = ?",
+            [raced.id]
+          );
+          return {
+            ok: true,
+            idempotentHit: true,
+            orderRef: raced.order_ref,
+            guestToken: null,
+            order: { ...raced, items: racedItems },
+          };
+        }
+      }
+      throw err;
     }
-
-    await recordAuditLog(
-      {
-        actorType: "customer",
-        actorId: input.customer_id ?? "guest",
-        action: "ORDER_CREATED",
-        entityType: "order",
-        entityId: orderId,
-        afterJson: JSON.stringify({
-          order_ref: orderRef,
-          grand_total_satang: grandTotalSatang,
-          is_mixed_cart: isMixedCart,
-          item_count: insertedItems.length,
-        }),
-      },
-      tx
-    );
-
-    const createdOrder = (await tx.get<OrderRow>("SELECT * FROM orders WHERE id = ?", [
-      orderId,
-    ]))!;
-
-    return {
-      ok: true,
-      idempotentHit: false,
-      orderRef,
-      guestToken,
-      order: { ...createdOrder, items: insertedItems },
-    };
   });
 }
 
@@ -758,10 +795,10 @@ export async function listAdminOrders(
       : await db.all<OrderRow>("SELECT * FROM orders ORDER BY created_at DESC LIMIT ?", [limit]);
   if (orders.length === 0) return [];
   const ids = orders.map((o) => o.id);
-  const placeholders = ids.map(() => "?").join(",");
-  const allItems = await db.all<OrderItemRow>(
-    `SELECT * FROM order_items WHERE order_id IN (${placeholders})`,
-    ids
+  const allItems = await queryInChunks<OrderItemRow>(
+    db,
+    ids,
+    (ph) => `SELECT * FROM order_items WHERE order_id IN (${ph})`
   );
   const byOrder = new Map<string, OrderItemRow[]>();
   for (const item of allItems) {

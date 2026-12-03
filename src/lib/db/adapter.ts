@@ -209,6 +209,28 @@ export async function applyMigrationsAndBaseRoles(db: DbAdapter): Promise<void> 
 let cachedLocalDb: DbAdapter | null = null;
 let initializedLocal = false;
 let initializedD1 = false;
+let d1InitPromise: Promise<void> | null = null;
+
+/**
+ * Executes an `IN (...)` query in safe batches (default 50) so Cloudflare D1's
+ * hard 100-bound-parameter limit is never exceeded regardless of row count.
+ */
+export async function queryInChunks<T>(
+  db: DbAdapter,
+  ids: readonly string[],
+  buildSql: (placeholders: string) => string,
+  chunkSize = 50
+): Promise<T[]> {
+  if (ids.length === 0) return [];
+  const results: T[] = [];
+  for (let i = 0; i < ids.length; i += chunkSize) {
+    const slice = ids.slice(i, i + chunkSize);
+    const placeholders = slice.map(() => "?").join(",");
+    const rows = await db.all<T>(buildSql(placeholders), slice as SqlValue[]);
+    results.push(...rows);
+  }
+  return results;
+}
 
 async function loadNodeSqliteCtor(): Promise<new (f: string) => SqliteDatabaseLike> {
   const modName = "node:" + "sqlite";
@@ -234,9 +256,19 @@ export async function getDb(): Promise<DbAdapter> {
         const d1Adapter = new CloudflareD1Adapter(env.DB);
         if (!initializedD1) {
           if (!shouldSkipRuntimeD1Migration()) {
-            await applyMigrationsAndBaseRoles(d1Adapter);
+            if (!d1InitPromise) {
+              d1InitPromise = applyMigrationsAndBaseRoles(d1Adapter)
+                .then(() => {
+                  initializedD1 = true;
+                })
+                .finally(() => {
+                  d1InitPromise = null;
+                });
+            }
+            await d1InitPromise;
+          } else {
+            initializedD1 = true;
           }
-          initializedD1 = true;
         }
         return d1Adapter;
       }

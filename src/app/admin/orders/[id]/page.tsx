@@ -174,41 +174,51 @@ export default async function AdminOrderDetailPage({
                       {s.carrier_name} — <span className="font-mono-archival">{s.tracking_number}</span>
                     </p>
                     <p className="font-mono-archival text-[10px] text-[#595959]">
-                      {s.shipped_at} {s.notes ? `• ${s.notes}` : ""}
+                      {formatBangkokDateTime(s.shipped_at)} {s.notes ? `• ${s.notes}` : ""}
                     </p>
                   </div>
                 ))}
               </div>
             )}
 
-            <div className="border border-[#E2E1DD] bg-white p-5 space-y-2 text-xs">
-              <h3 className="font-mono-archival text-[11px] font-semibold uppercase tracking-[0.08em]">
-                {tAdmin(locale, "ประวัติการดำเนินการ (Audit Timeline)", "Audit Timeline (Read-Only)")}
-              </h3>
-              {auditLogs.length === 0 ? (
-                <p className="text-[#595959]">
-                  {tAdmin(locale, "ยังไม่มีประวัติการดำเนินการ", "No audit events recorded.")}
-                </p>
-              ) : (
-                <ul className="divide-y divide-[#F2F1ED]">
-                  {auditLogs.map((log) => (
-                    <li key={log.id} className="py-2 font-mono-archival text-[11px]">
-                      <span className="text-[#595959]">{formatBangkokDateTime(log.created_at)}</span> —{" "}
-                      <strong className="text-[#111111]">{log.action}</strong> ({log.actor_type}:{" "}
-                      {log.actor_id})
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+            {(admin.permissions.includes("admins:manage") || canVerifyPayments) && (
+              <div className="border border-[#E2E1DD] bg-white p-5 space-y-2 text-xs">
+                <h3 className="font-mono-archival text-[11px] font-semibold uppercase tracking-[0.08em]">
+                  {tAdmin(locale, "ประวัติการดำเนินการ (Audit Timeline)", "Audit Timeline (Read-Only)")}
+                </h3>
+                {auditLogs.length === 0 ? (
+                  <p className="text-[#595959]">
+                    {tAdmin(locale, "ยังไม่มีประวัติการดำเนินการ", "No audit events recorded.")}
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-[#F2F1ED]">
+                    {auditLogs.map((log) => (
+                      <li key={log.id} className="py-2 font-mono-archival text-[11px]">
+                        <span className="text-[#595959]">{formatBangkokDateTime(log.created_at)}</span> —{" "}
+                        <strong className="text-[#111111]">{log.action}</strong> ({log.actor_type}:{" "}
+                        {log.actor_id})
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* RIGHT (5 cols): Private Payment Evidence Review */}
+          {/* RIGHT (5 cols): Private Payment Evidence Review (Strictly payments:verify only) */}
           <div className="lg:col-span-5 space-y-4">
             <h2 className="font-mono-archival text-xs font-semibold uppercase tracking-[0.1em]">
               {tAdmin(locale, "หลักฐานการชำระเงินส่วนตัว", "Private Payment Evidence")} ({submissions.length})
             </h2>
-            {submissions.length === 0 ? (
+            {!canVerifyPayments ? (
+              <div className="border border-[#E2E1DD] bg-white p-6 text-xs text-[#595959]">
+                {tAdmin(
+                  locale,
+                  "จำกัดสิทธิ์การดูสลิปโอนเงินส่วนตัวเฉพาะผู้จัดการร้านและเจ้าของร้าน (payments:verify) เพื่อคุ้มครองข้อมูลส่วนบุคคลของลูกค้า",
+                  "Private customer bank slips are restricted to Store Manager and Owner roles (payments:verify) for customer data privacy."
+                )}
+              </div>
+            ) : submissions.length === 0 ? (
               <div className="border border-[#E2E1DD] bg-white p-6 text-xs text-[#595959]">
                 {tAdmin(
                   locale,
@@ -222,6 +232,7 @@ export default async function AdminOrderDetailPage({
                   key={sub.id}
                   submission={sub}
                   orderPaymentStatus={order.payment_status}
+                  orderFulfilmentStatus={order.fulfilment_status}
                   canVerifyPayments={canVerifyPayments}
                   locale={locale}
                 />

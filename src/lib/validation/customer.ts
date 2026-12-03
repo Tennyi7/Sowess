@@ -60,7 +60,7 @@ export const customerAddressSchema = z.object({
     .string()
     .trim()
     .regex(/^[0-9+\-\s]{8,20}$/, "Please enter a valid phone number."),
-  address_line: z.string().trim().min(4, "Street address is required.").max(240),
+  address_line: z.string().trim().min(4, "Street address is required.").max(300),
   subdistrict: z.string().trim().min(1, "Subdistrict is required.").max(100),
   district: z.string().trim().min(1, "District is required.").max(100),
   province: z.string().trim().min(1, "Province is required.").max(100),

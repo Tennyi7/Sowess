@@ -29,7 +29,7 @@ export function CheckoutClient({
   signedInCustomer?: CheckoutCustomerPrefill | null;
   savedAddresses?: CustomerAddressRow[];
 }) {
-  const { items, quote, clearCart, refreshQuote } = useCart();
+  const { items, hydrated, quote, quoteError, clearCart, refreshQuote } = useCart();
   const dict = getDictionary(locale);
   const router = useRouter();
 
@@ -68,8 +68,8 @@ export function CheckoutClient({
   }
 
   const canSubmit = useMemo(
-    () => items.length > 0 && !quote?.hasUnavailable && !submitting,
-    [items.length, quote?.hasUnavailable, submitting]
+    () => items.length > 0 && Boolean(quote) && !quote?.hasUnavailable && !quoteError && !submitting,
+    [items.length, quote, quoteError, submitting]
   );
 
   async function handleSubmit(e: React.FormEvent) {
@@ -96,7 +96,12 @@ export function CheckoutClient({
       };
 
       if (!res.ok) {
-        setError(data.error ?? "Unable to complete checkout.");
+        setError(
+          data.error ??
+            (locale === "th"
+              ? "ไม่สามารถสร้างคำสั่งซื้อได้ กรุณาตรวจสอบข้อมูลแล้วลองใหม่"
+              : "Unable to complete checkout.")
+        );
         // Generate a fresh key only when stock conflict/validation fails so user can adjust and retry
         setIdempotencyKey(generateIdempotencyKey());
         await refreshQuote();
@@ -111,10 +116,24 @@ export function CheckoutClient({
           : `/${locale}/track-order`;
       router.push(targetUrl);
     } catch {
-      setError("Network error while submitting order. Retrying safely preserves idempotency.");
+      setError(
+        locale === "th"
+          ? "เกิดข้อผิดพลาดเครือข่ายระหว่างส่งคำสั่งซื้อ สามารถกดลองใหม่ได้อย่างปลอดภัยโดยไม่สร้างออเดอร์ซ้ำ"
+          : "Network error while submitting order. Retrying safely preserves idempotency."
+      );
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (!hydrated) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16 text-center">
+        <p className="font-mono-archival text-xs uppercase text-[#595959]">
+          {locale === "th" ? "กำลังโหลดข้อมูลการสั่งซื้อ..." : "Loading checkout..."}
+        </p>
+      </div>
+    );
   }
 
   if (items.length === 0) {
@@ -363,6 +382,26 @@ export function CheckoutClient({
             <h2 className="font-display text-base font-semibold uppercase tracking-[0.04em]">
               {dict.checkout.summaryHeading}
             </h2>
+
+            {quoteError && (
+              <div
+                role="alert"
+                className="border border-[#8F2D2D] bg-[#F9F2F2] p-3 text-xs text-[#8F2D2D] flex flex-wrap items-center justify-between gap-2"
+              >
+                <span>
+                  {locale === "th"
+                    ? "ไม่สามารถโหลดราคาและสต็อกล่าสุดจากเซิร์ฟเวอร์ได้ กรุณากดลองใหม่"
+                    : "Unable to validate live server prices & stock. Please retry."}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void refreshQuote()}
+                  className="h-8 border border-[#8F2D2D] bg-white px-3 font-mono-archival text-[10px] uppercase hover:bg-[#8F2D2D] hover:text-white"
+                >
+                  {locale === "th" ? "ลองใหม่" : "Retry"}
+                </button>
+              </div>
+            )}
 
             <div className="divide-y divide-[#E2E1DD]">
               {(quote?.lines ?? []).map((line) => (

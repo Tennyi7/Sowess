@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { CopyTextButton } from "@/components/CopyTextButton";
 import { PaymentSlipUploadForm } from "@/components/PaymentSlipUploadForm";
 import { getCurrentCustomer } from "@/lib/auth/customer-auth";
+import { formatBangkokDateTime } from "@/lib/bangkok-time";
 import { getCustomerOrderByRef } from "@/lib/db/customers";
 import { getPaymentInstructionsConfig } from "@/lib/db/payments";
 import { BRAND_SLOGAN, getDictionary, isLocale } from "@/lib/i18n";
@@ -111,11 +112,14 @@ export default async function CustomerOrderDetailPage({
           >
             {dict.order.paymentStatuses[order.payment_status] ?? order.payment_status}
           </p>
-          {order.reservation_expires_at && order.payment_status === "awaiting_payment" && (
-            <p className="mt-2 font-mono-archival text-[11px] text-[#595959]">
-              {dict.order.reservationUntilLabel}: {order.reservation_expires_at}
-            </p>
-          )}
+          {order.reservation_expires_at &&
+            order.payment_status === "awaiting_payment" &&
+            order.fulfilment_status !== "cancelled" && (
+              <p className="mt-2 font-mono-archival text-[11px] text-[#595959]">
+                {dict.order.reservationUntilLabel}:{" "}
+                {formatBangkokDateTime(order.reservation_expires_at)}
+              </p>
+            )}
         </div>
 
         <div className="border border-[#E2E1DD] bg-[#F7F6F3] p-5">
@@ -273,7 +277,7 @@ export default async function CustomerOrderDetailPage({
                       {sub.review_status}
                     </p>
                     <p className="font-mono-archival text-[10px] text-[#595959] truncate">
-                      {sub.created_at}
+                      {formatBangkokDateTime(sub.created_at)}
                     </p>
                     {sub.review_note && (
                       <p className="mt-1 text-[11px] text-[#111111]">{sub.review_note}</p>

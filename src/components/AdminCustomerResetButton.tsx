@@ -7,6 +7,7 @@ import {
 } from "@/app/admin/actions";
 import { CopyTextButton } from "@/components/CopyTextButton";
 import type { AdminLocale } from "@/lib/admin-i18n";
+import { formatBangkokDateTime } from "@/lib/bangkok-time";
 
 const INITIAL: ResetLinkActionState = {};
 
@@ -58,7 +59,9 @@ export function AdminCustomerResetButton({
       {fullUrl && (
         <div className="border border-[#111111] bg-[#F7F6F3] p-3 text-[11px] space-y-2 max-w-md">
           <p className="font-mono-archival text-[10px] uppercase font-semibold text-[#111111]">
-            {isTh ? `ลิงก์ใช้ครั้งเดียว (หมดอายุ ${state.expiresAt})` : `ONE-TIME LINK (EXPIRES ${state.expiresAt})`}
+            {isTh
+              ? `ลิงก์ใช้ครั้งเดียว (หมดอายุ ${state.expiresAt ? formatBangkokDateTime(state.expiresAt) : ""})`
+              : `ONE-TIME LINK (EXPIRES ${state.expiresAt ? formatBangkokDateTime(state.expiresAt) : ""})`}
           </p>
           <p className="font-mono-archival break-all text-[10px] text-[#595959]">{fullUrl}</p>
           <CopyTextButton

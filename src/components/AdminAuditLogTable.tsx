@@ -11,8 +11,8 @@ const ACTION_LABELS: Record<string, { th: string; en: string }> = {
   ADMIN_USER_CREATED: { th: "สร้างบัญชีผู้ดูแลระบบใหม่", en: "Staff admin created" },
   ADMIN_ROLE_CHANGED: { th: "เปลี่ยนสิทธิ์ผู้ดูแลระบบ", en: "Admin role changed" },
   ADMIN_NAME_UPDATED: { th: "แก้ไขชื่อแสดงผลผู้ดูแลระบบ", en: "Admin display name updated" },
-  ADMIN_ACTIVATED: { th: "เปิดใช้งานบัญชีผู้ดูแล", en: "Admin account reactivated" },
-  ADMIN_DEACTIVATED: { th: "ปิดใช้งานบัญชีผู้ดูแล", en: "Admin account deactivated" },
+  ADMIN_USER_ACTIVATED: { th: "เปิดใช้งานบัญชีผู้ดูแล", en: "Admin account reactivated" },
+  ADMIN_USER_DEACTIVATED: { th: "ปิดใช้งานบัญชีผู้ดูแล", en: "Admin account deactivated" },
   ADMIN_PASSWORD_CHANGED: { th: "ผู้ดูแลเปลี่ยนรหัสผ่านเอง", en: "Admin changed own password" },
   ADMIN_PASSWORD_RESET_BY_OWNER: { th: "เจ้าของร้านตั้งรหัสผ่านใหม่ให้ทีมงาน", en: "Owner reset staff password" },
   PRODUCT_CREATED: { th: "เพิ่มสินค้าใหม่", en: "Product created" },
@@ -21,8 +21,10 @@ const ACTION_LABELS: Record<string, { th: string; en: string }> = {
   VARIANT_CREATED: { th: "เพิ่มตัวเลือกไซส์/สี (Variant)", en: "Variant created" },
   VARIANT_UPDATED: { th: "แก้ไขตัวเลือก/สต็อก/ราคา", en: "Variant updated" },
   ORDER_CREATED: { th: "สร้างคำสั่งซื้อใหม่", en: "Order created" },
+  RESERVATION_EXPIRED: { th: "หมดเวลาจองสต็อก (ยกเลิกอัตโนมัติ)", en: "Reservation expired (auto-cancelled)" },
   PAYMENT_SLIP_SUBMITTED: { th: "ลูกค้าอัปโหลดสลิปโอนเงิน", en: "Payment slip submitted" },
   PAYMENT_VERIFIED_PAID: { th: "ยืนยันชำระเงินแล้ว (Paid)", en: "Payment verified as Paid" },
+  PAYMENT_MARKED_NEEDS_REVIEW: { th: "ตั้งสถานะสลิปเป็นต้องตรวจสอบเพิ่ม", en: "Payment marked needs review" },
   PAYMENT_REJECTED: { th: "ปฏิเสธสลิปโอนเงิน", en: "Payment slip rejected" },
   FULFILMENT_STATUS_UPDATED: { th: "อัปเดตสถานะจัดส่ง", en: "Fulfilment status updated" },
   SHIPMENT_RECORDED: { th: "บันทึกเลขพัสดุจัดส่ง", en: "Shipment tracking recorded" },
@@ -31,8 +33,11 @@ const ACTION_LABELS: Record<string, { th: string; en: string }> = {
   CUSTOMER_PASSWORD_CHANGED: { th: "ลูกค้าเปลี่ยนรหัสผ่าน", en: "Customer changed password" },
   CUSTOMER_PASSWORD_RESET_ISSUED: { th: "ออกลิงก์รีเซ็ตรหัสผ่านลูกค้า", en: "Customer reset link issued" },
   CUSTOMER_PASSWORD_RESET_COMPLETED: { th: "ลูกค้าตั้งรหัสผ่านใหม่สำเร็จ", en: "Customer reset password completed" },
-  CUSTOMER_ACCOUNT_ERASED: { th: "ลบบัญชีลูกค้า (PDPA)", en: "Customer account erased (PDPA)" },
-  SITE_SETTING_UPDATED: { th: "อัปเดตการตั้งค่าร้านค้า", en: "Site settings updated" },
+  CUSTOMER_ACCOUNT_DELETED_PDPA: { th: "ลบบัญชีลูกค้า (PDPA)", en: "Customer account erased (PDPA)" },
+  SHIPPING_SETTINGS_UPDATED: { th: "อัปเดตค่าจัดส่งร้านค้า", en: "Shipping settings updated" },
+  PAYMENT_SETTINGS_UPDATED: { th: "อัปเดตข้อมูลการรับชำระเงิน", en: "Payment settings updated" },
+  DATA_EXPORTED_ORDERS_CSV: { th: "ส่งออกไฟล์ CSV คำสั่งซื้อ", en: "Exported orders CSV" },
+  DATA_EXPORTED_PRODUCTS_CSV: { th: "ส่งออกไฟล์ CSV สินค้า", en: "Exported products CSV" },
 };
 
 const ROLE_LABELS: Record<string, { th: string; en: string }> = {
@@ -56,7 +61,7 @@ function getEntityHref(entityType: string, entityId: string): string | null {
   if (entityType === "order") return `/admin/orders/${entityId}`;
   if (entityType === "admin_user") return "/admin/users";
   if (entityType === "customer") return "/admin/customers";
-  if (entityType === "site_setting") return "/admin/settings";
+  if (entityType === "store_settings" || entityType === "site_setting") return "/admin/settings";
   return null;
 }
 

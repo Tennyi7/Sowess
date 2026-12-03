@@ -402,7 +402,7 @@ const EN: Dictionary = {
     keepLinkWarning: "Save this private link to check order status and tracking updates.",
     paymentStatusLabel: "PAYMENT STATUS",
     fulfilmentStatusLabel: "FULFILMENT STATUS",
-    reservationUntilLabel: "Stock reservation expires at (UTC)",
+    reservationUntilLabel: "Stock reservation expires at (Thailand UTC+7)",
     expiredBanner:
       "This order expired after the 2-hour unpaid reservation window. Reserved stock has been released and the order is cancelled.",
     itemsHeading: "ORDER ITEMS (IMMUTABLE SNAPSHOT)",
@@ -661,7 +661,7 @@ const TH: Dictionary = {
     keepLinkWarning: "เก็บรักษาลิงก์ส่วนตัวนี้ไว้สำหรับตรวจสอบสถานะคำสั่งซื้อและเลขพัสดุ",
     paymentStatusLabel: "สถานะการชำระเงิน",
     fulfilmentStatusLabel: "สถานะการจัดส่ง",
-    reservationUntilLabel: "หมดเวลาจองสต็อก (UTC)",
+    reservationUntilLabel: "หมดเวลาจองสต็อก (เวลาไทย UTC+7)",
     expiredBanner:
       "คำสั่งซื้อนี้หมดเวลาชำระเงินภายใน 2 ชั่วโมงแล้ว ระบบได้คืนสต็อกและยกเลิกคำสั่งซื้อเรียบร้อย",
     itemsHeading: "รายการสินค้า (บันทึก Snapshot ณ เวลาสั่งซื้อ)",

@@ -145,7 +145,7 @@ export function AdminProductForm({
             </div>
             <p className="mt-1 font-mono-archival text-[10px] text-[#737373]">
               {isTh ? "ลิงก์หน้าร้าน: " : "URL: "}
-              /th/products/{slug || "washed-heavyweight-boxy-tee"}
+              /{locale}/products/{slug || "washed-heavyweight-boxy-tee"}
             </p>
             <p className="mt-0.5 text-[11px] text-[#737373]">
               {isTh

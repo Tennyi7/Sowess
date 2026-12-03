@@ -97,8 +97,20 @@ export async function verifyPassword(password: string, storedHash: string): Prom
   return timingSafeEqualHex(bytesToHex(new Uint8Array(bits)), expectedHex);
 }
 
+export const DUMMY_PBKDF2_HASH =
+  "pbkdf2_sha256$100000$00112233445566778899aabbccddeeff$0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const MAX_LOGIN_ATTEMPT_KEYS = 2000;
+
+function pruneLoginAttempts(now: number): void {
+  if (loginAttempts.size < MAX_LOGIN_ATTEMPT_KEYS) return;
+  for (const [k, v] of loginAttempts.entries()) {
+    if (now >= v.resetAt) loginAttempts.delete(k);
+  }
+}
+
 export function checkLoginRateLimit(key: string): { allowed: boolean; retryAfterSec: number } {
   const now = Date.now();
+  pruneLoginAttempts(now);
   const entry = loginAttempts.get(key);
   if (!entry || now >= entry.resetAt) {
     return { allowed: true, retryAfterSec: 0 };
@@ -111,6 +123,7 @@ export function checkLoginRateLimit(key: string): { allowed: boolean; retryAfter
 
 export function recordFailedLoginAttempt(key: string): void {
   const now = Date.now();
+  pruneLoginAttempts(now);
   const entry = loginAttempts.get(key);
   if (!entry || now >= entry.resetAt) {
     loginAttempts.set(key, { count: 1, resetAt: now + 15 * 60 * 1000 });
@@ -147,13 +160,28 @@ export async function createInitialOwnerAdmin(
     throw new Error("Owner admin has already been initialized.");
   }
   const now = new Date().toISOString();
+  // Atomic single-winner bootstrap sentinel (safe on Cloudflare D1 under concurrent POSTs)
+  const lock = await db.run(
+    `INSERT OR IGNORE INTO store_settings (key, value_json, updated_at)
+     VALUES ('owner_bootstrap_lock', ?, ?)`,
+    [JSON.stringify({ initialized_at: now }), now]
+  );
+  if (lock.changes !== 1) {
+    throw new Error("Owner admin has already been initialized.");
+  }
+
   const id = `adm-${generateRandomHex(8)}`;
   const passwordHash = await hashPassword(input.password);
-  await db.run(
-    `INSERT INTO admin_users (id, email, display_name, role_id, password_hash, is_active, created_at, updated_at)
-     VALUES (?, ?, ?, 'role-owner', ?, 1, ?, ?)`,
-    [id, input.email.toLowerCase(), input.displayName, passwordHash, now, now]
-  );
+  try {
+    await db.run(
+      `INSERT INTO admin_users (id, email, display_name, role_id, password_hash, is_active, created_at, updated_at)
+       VALUES (?, ?, ?, 'role-owner', ?, 1, ?, ?)`,
+      [id, input.email.toLowerCase(), input.displayName, passwordHash, now, now]
+    );
+  } catch (err) {
+    await db.run("DELETE FROM store_settings WHERE key = 'owner_bootstrap_lock'");
+    throw err;
+  }
   await recordAuditLog(
     {
       actorType: "admin",
@@ -191,7 +219,11 @@ export async function authenticateAdmin(
     [normalizedEmail]
   );
 
-  if (!row || row.is_active !== 1) return null;
+  if (!row || row.is_active !== 1) {
+    // Run dummy PBKDF2 verification to mitigate timing-based account enumeration
+    await verifyPassword(password, DUMMY_PBKDF2_HASH);
+    return null;
+  }
   const ok = await verifyPassword(password, row.password_hash);
   if (!ok) return null;
 
@@ -203,12 +235,14 @@ export async function authenticateAdmin(
   const sessionToken = generateRandomHex(32);
   const tokenHash = await sha256Hex(sessionToken);
   const now = new Date();
+  const nowIso = now.toISOString();
   const expiresAt = new Date(now.getTime() + SESSION_TTL_HOURS * 3600 * 1000).toISOString();
 
+  await db.run("DELETE FROM admin_sessions WHERE expires_at <= ?", [nowIso]);
   await db.run(
     `INSERT INTO admin_sessions (id, admin_user_id, token_hash, expires_at, created_at)
      VALUES (?, ?, ?, ?, ?)`,
-    [`ses-${generateRandomHex(8)}`, row.id, tokenHash, expiresAt, now.toISOString()]
+    [`ses-${generateRandomHex(8)}`, row.id, tokenHash, expiresAt, nowIso]
   );
   await db.run("UPDATE admin_users SET last_login_at = ?, updated_at = ? WHERE id = ?", [
     now.toISOString(),
@@ -498,7 +532,7 @@ export async function updateAdminUserRole(
   if (!target) throw new Error("Admin user not found.");
   if (target.role_code === newRoleCode) return;
 
-  if (target.role_code === "owner" && newRoleCode !== "owner") {
+  if (target.role_code === "owner" && target.is_active === 1 && newRoleCode !== "owner") {
     const activeOwners = await db.get<{ cnt: number }>(
       `SELECT COUNT(*) as cnt FROM admin_users u
        JOIN roles r ON r.id = u.role_id

@@ -13,10 +13,15 @@ export default async function AdminSetupPage() {
     redirect("/admin/login");
   }
   const locale = await getAdminLocale();
+  const requireBootstrapSecret = Boolean(process.env.ADMIN_BOOTSTRAP_SECRET?.trim());
   return (
     <AdminShell>
       <div className="py-10">
-        <AdminAuthForm mode="setup" locale={locale} />
+        <AdminAuthForm
+          mode="setup"
+          locale={locale}
+          requireBootstrapSecret={requireBootstrapSecret}
+        />
       </div>
     </AdminShell>
   );

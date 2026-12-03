@@ -12,6 +12,7 @@ import {
   hasAnyAdminUser,
   listAdminUsers,
 } from "@/lib/auth/admin-auth";
+import { formatBangkokDateTime } from "@/lib/bangkok-time";
 
 export const dynamic = "force-dynamic";
 
@@ -61,7 +62,7 @@ export default async function AdminUsersPage() {
                 <th className="p-3">{tAdmin(locale, "ผู้ดูแลระบบ", "Admin")}</th>
                 <th className="p-3">{tAdmin(locale, "บทบาท", "Role")}</th>
                 <th className="p-3">{tAdmin(locale, "สถานะ", "Status")}</th>
-                <th className="p-3">{tAdmin(locale, "ล็อกอินล่าสุด (UTC)", "Last Login (UTC)")}</th>
+                <th className="p-3">{tAdmin(locale, "ล็อกอินล่าสุด (เวลาไทย)", "Last Login (UTC+7)")}</th>
                 <th className="p-3 text-right">{tAdmin(locale, "จัดการ", "Controls")}</th>
               </tr>
             </thead>
@@ -82,7 +83,9 @@ export default async function AdminUsersPage() {
                       : tAdmin(locale, "ปิดใช้งาน", "INACTIVE")}
                   </td>
                   <td className="p-3 font-mono-archival text-[11px] text-[#595959]">
-                    {u.last_login_at ?? tAdmin(locale, "ยังไม่เคยเข้าสู่ระบบ", "Never")}
+                    {u.last_login_at
+                      ? formatBangkokDateTime(u.last_login_at)
+                      : tAdmin(locale, "ยังไม่เคยเข้าสู่ระบบ", "Never")}
                   </td>
                   <td className="p-3 text-right">
                     <AdminUserRowControls user={u} isSelf={u.id === admin.id} locale={locale} />

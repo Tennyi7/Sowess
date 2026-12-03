@@ -123,6 +123,21 @@ CREATE TABLE IF NOT EXISTS store_settings (
     updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS customers (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    full_name TEXT NOT NULL,
+    phone TEXT NOT NULL DEFAULT '',
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0,1)),
+    last_login_at TEXT,
+    deleted_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_customers_email ON customers(email);
+
 CREATE TABLE IF NOT EXISTS orders (
     id TEXT PRIMARY KEY,
     order_ref TEXT NOT NULL UNIQUE,
@@ -206,21 +221,6 @@ CREATE TABLE IF NOT EXISTS shipments (
 );
 
 CREATE INDEX IF NOT EXISTS idx_shipments_order ON shipments(order_id, created_at DESC);
-
-CREATE TABLE IF NOT EXISTS customers (
-    id TEXT PRIMARY KEY,
-    email TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL,
-    full_name TEXT NOT NULL,
-    phone TEXT NOT NULL DEFAULT '',
-    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0,1)),
-    last_login_at TEXT,
-    deleted_at TEXT,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_customers_email ON customers(email);
 
 CREATE TABLE IF NOT EXISTS customer_sessions (
     id TEXT PRIMARY KEY,

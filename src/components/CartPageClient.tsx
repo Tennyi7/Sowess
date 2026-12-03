@@ -8,7 +8,8 @@ import { formatThb } from "@/lib/money";
 import { getDictionary, type Locale } from "@/lib/i18n";
 
 export function CartPageClient({ locale }: { locale: Locale }) {
-  const { items, quote, loadingQuote, updateQty, removeItem } = useCart();
+  const { items, hydrated, quote, loadingQuote, quoteError, updateQty, removeItem, refreshQuote } =
+    useCart();
   const dict = getDictionary(locale);
 
   return (
@@ -19,7 +20,13 @@ export function CartPageClient({ locale }: { locale: Locale }) {
         </h1>
       </div>
 
-      {items.length === 0 ? (
+      {!hydrated ? (
+        <div className="mt-10 border border-[#E2E1DD] bg-[#F7F6F3] py-16 text-center px-4">
+          <p className="font-mono-archival text-xs uppercase text-[#595959]">
+            {locale === "th" ? "กำลังโหลดตะกร้าสินค้า..." : "Loading bag..."}
+          </p>
+        </div>
+      ) : items.length === 0 ? (
         <div className="mt-10 border border-[#E2E1DD] bg-[#F7F6F3] py-20 text-center px-4">
           <p className="font-display text-lg font-medium uppercase">{dict.cart.emptyTitle}</p>
           <p className="mt-2 text-sm text-[#595959]">{dict.cart.emptySub}</p>
@@ -42,9 +49,29 @@ export function CartPageClient({ locale }: { locale: Locale }) {
               </div>
             )}
 
-            {loadingQuote && !quote ? (
+            {quoteError ? (
+              <div
+                role="alert"
+                className="border border-[#8F2D2D] bg-[#F9F2F2] p-4 text-xs text-[#8F2D2D] flex flex-wrap items-center justify-between gap-3"
+              >
+                <span>
+                  {locale === "th"
+                    ? "ไม่สามารถโหลดราคาและสต็อกล่าสุดจากเซิร์ฟเวอร์ได้ กรุณาลองใหม่อีกครั้ง"
+                    : "Unable to load live prices and stock from the server. Please retry."}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void refreshQuote()}
+                  className="h-8 border border-[#8F2D2D] bg-white px-3 font-mono-archival text-[10px] uppercase hover:bg-[#8F2D2D] hover:text-white"
+                >
+                  {locale === "th" ? "ลองใหม่" : "Retry"}
+                </button>
+              </div>
+            ) : loadingQuote && !quote ? (
               <p className="py-10 font-mono-archival text-xs uppercase text-[#595959]">
-                Validating server prices &amp; stock...
+                {locale === "th"
+                  ? "กำลังตรวจสอบราคาและสต็อกล่าสุด..."
+                  : "Validating server prices & stock..."}
               </p>
             ) : (
               <div className="divide-y divide-[#E2E1DD] border-y border-[#E2E1DD]">
@@ -61,7 +88,11 @@ export function CartPageClient({ locale }: { locale: Locale }) {
                       <div className="flex items-start justify-between gap-4">
                         <div>
                           <Link
-                            href={`/${locale}/products/${line.productSlug}`}
+                            href={
+                              line.productSlug
+                                ? `/${locale}/products/${line.productSlug}`
+                                : `/${locale}/shop`
+                            }
                             className="text-sm font-medium hover:underline"
                           >
                             {locale === "th" ? line.productTitleTh : line.productTitleEn}

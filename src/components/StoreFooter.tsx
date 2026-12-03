@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/BrandLogo";
+import { LocaleSwitchLinks } from "@/components/LocaleSwitchLinks";
 import { BRAND_SLOGAN, getDictionary, type Locale } from "@/lib/i18n";
 
 interface StoreFooterProps {
@@ -149,21 +150,9 @@ export function StoreFooter({ locale }: StoreFooterProps) {
           <p className="font-mono-archival text-[11px] tracking-[0.08em] text-[#A3A3A3]">
             {dict.footer.rights}
           </p>
-          <div className="flex items-center gap-3 font-mono-archival text-[11px] tracking-[0.12em]">
+          <div className="flex items-center gap-2 font-mono-archival text-[11px] tracking-[0.12em]">
             <span className="text-[#A3A3A3]">{dict.footer.languageLabel}:</span>
-            <Link
-              href="/th"
-              className={locale === "th" ? "text-white underline underline-offset-4" : "text-[#A3A3A3] hover:text-white"}
-            >
-              TH
-            </Link>
-            <span className="text-white/25">/</span>
-            <Link
-              href="/en"
-              className={locale === "en" ? "text-white underline underline-offset-4" : "text-[#A3A3A3] hover:text-white"}
-            >
-              EN
-            </Link>
+            <LocaleSwitchLinks locale={locale} variant="dark" />
           </div>
         </div>
       </div>

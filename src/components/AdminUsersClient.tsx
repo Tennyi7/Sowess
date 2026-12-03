@@ -224,26 +224,28 @@ export function AdminUserRowControls({
           {isTh ? "แก้ชื่อ" : "Edit Name"}
         </button>
 
-        <form action={roleAction} className="inline-flex items-center gap-1.5">
-          <input type="hidden" name="target_admin_id" value={user.id} />
-          <select
-            name="role_code"
-            defaultValue={user.role_code}
-            className="h-8 border border-[#E2E1DD] bg-white px-2 font-mono-archival text-[10px]"
-          >
-            <option value="owner">{isTh ? "เจ้าของร้าน (owner)" : "owner"}</option>
-            <option value="store_manager">{isTh ? "ผู้จัดการ (store_manager)" : "store_manager"}</option>
-            <option value="order_fulfilment">{isTh ? "ทีมจัดส่ง (order_fulfilment)" : "order_fulfilment"}</option>
-            <option value="catalogue_editor">{isTh ? "ทีมสินค้า (catalogue_editor)" : "catalogue_editor"}</option>
-          </select>
-          <button
-            type="submit"
-            disabled={rolePending}
-            className="h-8 border border-[#111111] px-2.5 font-mono-archival text-[10px] uppercase hover:bg-[#0A0A0A] hover:text-white"
-          >
-            {isTh ? "เปลี่ยนสิทธิ์" : "Set Role"}
-          </button>
-        </form>
+        {!isSelf && (
+          <form action={roleAction} className="inline-flex items-center gap-1.5">
+            <input type="hidden" name="target_admin_id" value={user.id} />
+            <select
+              name="role_code"
+              defaultValue={user.role_code}
+              className="h-8 border border-[#E2E1DD] bg-white px-2 font-mono-archival text-[10px]"
+            >
+              <option value="owner">{isTh ? "เจ้าของร้าน (owner)" : "owner"}</option>
+              <option value="store_manager">{isTh ? "ผู้จัดการ (store_manager)" : "store_manager"}</option>
+              <option value="order_fulfilment">{isTh ? "ทีมจัดส่ง (order_fulfilment)" : "order_fulfilment"}</option>
+              <option value="catalogue_editor">{isTh ? "ทีมสินค้า (catalogue_editor)" : "catalogue_editor"}</option>
+            </select>
+            <button
+              type="submit"
+              disabled={rolePending}
+              className="h-8 border border-[#111111] px-2.5 font-mono-archival text-[10px] uppercase hover:bg-[#0A0A0A] hover:text-white"
+            >
+              {isTh ? "เปลี่ยนสิทธิ์" : "Set Role"}
+            </button>
+          </form>
+        )}
 
         {!isSelf && (
           <>

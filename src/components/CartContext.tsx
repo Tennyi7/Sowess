@@ -14,10 +14,12 @@ export interface LocalCartItem {
 
 interface CartContextValue {
   items: LocalCartItem[];
+  hydrated: boolean;
   totalCount: number;
   drawerOpen: boolean;
   quote: ServerCartQuote | null;
   loadingQuote: boolean;
+  quoteError: boolean;
   openDrawer: () => void;
   closeDrawer: () => void;
   addItem: (variantId: string, quantity?: number) => void;
@@ -42,6 +44,7 @@ export function CartProvider({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [quote, setQuote] = useState<ServerCartQuote | null>(null);
   const [loadingQuote, setLoadingQuote] = useState(false);
+  const [quoteError, setQuoteError] = useState(false);
 
   useEffect(() => {
     try {
@@ -78,9 +81,11 @@ export function CartProvider({
   const refreshQuote = useCallback(async () => {
     if (items.length === 0) {
       setQuote(null);
+      setQuoteError(false);
       return;
     }
     setLoadingQuote(true);
+    setQuoteError(false);
     try {
       const res = await fetch("/api/cart/quote", {
         method: "POST",
@@ -90,7 +95,12 @@ export function CartProvider({
       if (res.ok) {
         const data = (await res.json()) as ServerCartQuote;
         setQuote(data);
+        setQuoteError(false);
+      } else {
+        setQuoteError(true);
       }
+    } catch {
+      setQuoteError(true);
     } finally {
       setLoadingQuote(false);
     }
@@ -143,10 +153,12 @@ export function CartProvider({
     <CartContext.Provider
       value={{
         items,
+        hydrated,
         totalCount,
         drawerOpen,
         quote,
         loadingQuote,
+        quoteError,
         openDrawer: () => setDrawerOpen(true),
         closeDrawer: () => setDrawerOpen(false),
         addItem,
@@ -169,8 +181,18 @@ export function useCart(): CartContextValue {
 }
 
 function SlideOverCartDrawer({ locale }: { locale: Locale }) {
-  const { items, totalCount, drawerOpen, quote, loadingQuote, closeDrawer, updateQty, removeItem } =
-    useCart();
+  const {
+    items,
+    totalCount,
+    drawerOpen,
+    quote,
+    loadingQuote,
+    quoteError,
+    closeDrawer,
+    updateQty,
+    removeItem,
+    refreshQuote,
+  } = useCart();
   const dict = getDictionary(locale);
 
   if (!drawerOpen) return null;
@@ -227,9 +249,24 @@ function SlideOverCartDrawer({ locale }: { locale: Locale }) {
                 {dict.cart.continueShopping}
               </Link>
             </div>
+          ) : quoteError ? (
+            <div className="border border-[#8F2D2D] bg-[#F9F2F2] p-4 text-center text-xs text-[#8F2D2D] space-y-3">
+              <p>
+                {locale === "th"
+                  ? "ไม่สามารถโหลดราคาและสต็อกล่าสุดจากเซิร์ฟเวอร์ได้"
+                  : "Unable to load live server prices & stock."}
+              </p>
+              <button
+                type="button"
+                onClick={() => void refreshQuote()}
+                className="h-8 border border-[#8F2D2D] bg-white px-3 font-mono-archival text-[10px] uppercase hover:bg-[#8F2D2D] hover:text-white"
+              >
+                {locale === "th" ? "ลองใหม่" : "Retry"}
+              </button>
+            </div>
           ) : loadingQuote && !quote ? (
             <p className="py-12 text-center font-mono-archival text-xs uppercase text-[#595959]">
-              Loading server quote...
+              {locale === "th" ? "กำลังตรวจสอบราคาและสต็อก..." : "Loading server quote..."}
             </p>
           ) : (
             <div className="divide-y divide-[#E2E1DD]">

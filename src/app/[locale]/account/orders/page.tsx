@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentCustomer } from "@/lib/auth/customer-auth";
+import { formatBangkokDateTime } from "@/lib/bangkok-time";
 import { listCustomerOrders } from "@/lib/db/customers";
 import { getDictionary, isLocale } from "@/lib/i18n";
 import { formatThb } from "@/lib/money";
@@ -66,7 +67,7 @@ export default async function CustomerOrdersPage({
                     {order.order_ref}
                   </span>
                   <span className="font-mono-archival text-[10px] text-[#595959]">
-                    {order.created_at.slice(0, 16).replace("T", " ")} UTC
+                    {formatBangkokDateTime(order.created_at)}
                   </span>
                 </div>
                 <p className="text-xs text-[#595959]">

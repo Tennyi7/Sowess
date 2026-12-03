@@ -36,6 +36,17 @@ export function CustomerResetPasswordClient({
           {dict.account.resetSubtitle}
         </p>
 
+        {!token && !state.success && (
+          <div
+            role="alert"
+            className="mt-5 border border-[#8F2D2D] bg-[#F9F2F2] p-3 text-xs leading-relaxed text-[#8F2D2D]"
+          >
+            {locale === "th"
+              ? "ลิงก์รีเซ็ตรหัสผ่านไม่สมบูรณ์หรือขาดโทเค็น กรุณาเปิดจากลิงก์เต็มที่ได้รับจากทีมงาน @sowess.bkk"
+              : "Missing password reset token. Please open the complete one-time link issued by @sowess.bkk."}
+          </div>
+        )}
+
         {state.error && (
           <div
             role="alert"

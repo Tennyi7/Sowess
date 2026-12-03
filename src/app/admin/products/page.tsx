@@ -95,7 +95,7 @@ export default async function AdminProductsPage() {
                   </td>
                   <td className="p-3 font-mono-archival text-[11px] uppercase">{p.status}</td>
                   <td className="p-3 font-mono-archival text-[11px] uppercase">
-                    {p.availability.replace("_", " ")}
+                    {p.availability.replaceAll("_", " ")}
                   </td>
                   <td className="p-3 font-mono-archival">{p.variants.length}</td>
                   <td className="p-3 tabular-price">
@@ -112,7 +112,7 @@ export default async function AdminProductsPage() {
                       {p.status !== "archived" && (
                         <ConfirmArchiveButton
                           productId={p.id}
-                          productLabel={p.title_en}
+                          productLabel={locale === "th" ? p.title_th : p.title_en}
                           locale={locale}
                         />
                       )}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useActionState, useState } from "react";
+import React, { useActionState, useCallback, useEffect, useState } from "react";
 import {
   addCustomerAddressAction,
   changeCustomerPasswordAction,
@@ -20,16 +20,24 @@ function InlineAddressEditForm({
   locale,
   address,
   onCancel,
+  onSaved,
 }: {
   locale: Locale;
   address: CustomerAddressRow;
   onCancel: () => void;
+  onSaved: (msg: string) => void;
 }) {
   const dict = getDictionary(locale);
   const [state, formAction, pending] = useActionState(
     updateCustomerAddressAction.bind(null, locale),
     INITIAL
   );
+
+  useEffect(() => {
+    if (state.success) {
+      onSaved(state.success);
+    }
+  }, [state.success, onSaved]);
 
   return (
     <form action={formAction} className="space-y-2.5 pt-1">
@@ -147,6 +155,16 @@ export function CustomerAccountClient({
 }) {
   const dict = getDictionary(locale);
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
+  const [editAddressNotice, setEditAddressNotice] = useState<string | null>(null);
+
+  const handleCancelEdit = useCallback(() => {
+    setEditingAddressId(null);
+  }, []);
+
+  const handleAddressSaved = useCallback((msg: string) => {
+    setEditingAddressId(null);
+    setEditAddressNotice(msg);
+  }, []);
 
   const [profileState, profileAction, profilePending] = useActionState(
     updateCustomerProfileAction.bind(null, locale),
@@ -229,6 +247,12 @@ export function CustomerAccountClient({
           {dict.account.savedAddressesHeading} ({addresses.length})
         </h2>
 
+        {editAddressNotice && (
+          <p role="status" className="border border-[#244D36] bg-[#F1F6F3] p-3 text-xs text-[#244D36]">
+            {editAddressNotice}
+          </p>
+        )}
+
         {addresses.length === 0 ? (
           <p className="text-xs text-[#595959]">{dict.account.noAddresses}</p>
         ) : (
@@ -246,7 +270,8 @@ export function CustomerAccountClient({
                   <InlineAddressEditForm
                     locale={locale}
                     address={addr}
-                    onCancel={() => setEditingAddressId(null)}
+                    onCancel={handleCancelEdit}
+                    onSaved={handleAddressSaved}
                   />
                 ) : (
                   <>
@@ -326,7 +351,7 @@ export function CustomerAccountClient({
               <input
                 name="label"
                 required
-                defaultValue="Home"
+                defaultValue={locale === "th" ? "บ้าน" : "Home"}
                 className="mt-1 h-10 w-full border border-[#E2E1DD] bg-white px-3 text-xs focus:border-[#111111] focus:outline-none"
               />
             </div>

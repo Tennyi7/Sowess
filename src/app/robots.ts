@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
 import { getPublicSiteOrigin } from "@/lib/seo";
 
+export const dynamic = "force-dynamic";
+
 export default function robots(): MetadataRoute.Robots {
   const origin = getPublicSiteOrigin();
   return {
@@ -11,6 +13,10 @@ export default function robots(): MetadataRoute.Robots {
         disallow: [
           "/admin",
           "/api/",
+          "/th/cart",
+          "/en/cart",
+          "/th/track-order",
+          "/en/track-order",
           "/th/order/",
           "/en/order/",
           "/th/checkout",

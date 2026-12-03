@@ -36,6 +36,7 @@ export const variantFormSchema = z
     sku: z
       .string()
       .trim()
+      .toUpperCase()
       .min(2)
       .max(64)
       .regex(/^[A-Z0-9-]+$/, "SKU must use uppercase letters, numbers, and hyphens"),
@@ -131,7 +132,7 @@ export const variantQuickUpdateSchema = z
 
 export const adminSetupSchema = z.object({
   email: z.string().trim().toLowerCase().email("Valid email address required"),
-  display_name: z.string().trim().min(2).max(80),
+  display_name: z.string().trim().min(2).max(100),
   password: z
     .string()
     .min(12, "Password must be at least 12 characters")

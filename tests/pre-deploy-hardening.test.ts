@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { applyMigrationsAndBaseRoles, createMemoryDbForTest } from "@/lib/db/adapter";
+import { applyMigrationsAndBaseRoles, createMemoryDbForTest, queryInChunks } from "@/lib/db/adapter";
 import { seedSyntheticCatalogue } from "@/lib/db/seed-data";
 import {
   authenticateAdmin,
@@ -19,11 +19,27 @@ import {
 } from "@/lib/bangkok-time";
 import {
   listEnrichedAuditLogs,
+  updateProductAdmin,
   updateVariantStockAndPriceAdmin,
 } from "@/lib/db/catalogue";
-import { createGuestOrderAtomic, listAdminOrders } from "@/lib/db/orders";
-import { submitGuestPaymentSlip } from "@/lib/db/payments";
-import { createUnconfiguredStorageForTest } from "@/lib/storage/private-storage";
+import {
+  createGuestOrderAtomic,
+  listAdminOrders,
+  releaseExpiredReservations,
+} from "@/lib/db/orders";
+import {
+  addOrderShipmentAdmin,
+  getAuthorizedPaymentSlipObject,
+  reviewPaymentSubmissionAdmin,
+  submitGuestPaymentSlip,
+  updateOrderFulfilmentAdmin,
+} from "@/lib/db/payments";
+import {
+  createMemoryPrivateStorageForTest,
+  createUnconfiguredStorageForTest,
+} from "@/lib/storage/private-storage";
+import { variantFormSchema } from "@/lib/validation/catalogue";
+import { guestCheckoutSchema } from "@/lib/validation/checkout";
 import {
   isStagingBannerEnabled,
   isSyntheticOrdersEnabled,
@@ -396,5 +412,247 @@ describe("Pre-Deployment Hardening — RBAC Page Guards, Graceful Workers Storag
       db
     );
     expect(emptyPast.length).toBe(0);
+  });
+
+  it("enforces D1 100-param safe chunking, idx_orders_customer in D1 SQL, payment/fulfilment state machine, RBAC slip isolation, and SEO preservation", async () => {
+    // 1. D1 SQL export contains idx_orders_customer and queryInChunks handles >100 IDs safely
+    const schemaSql = await buildD1SchemaAndRolesSql();
+    expect(schemaSql).toContain("CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id)");
+
+    const db = await createMemoryDbForTest();
+    const storage = createMemoryPrivateStorageForTest();
+    await applyMigrationsAndBaseRoles(db);
+    await seedSyntheticCatalogue(db);
+
+    const manyIds = Array.from({ length: 125 }, (_, i) => (i === 0 ? "syn-prod-01" : `missing-${i}`));
+    const chunkedRows = await queryInChunks<{ id: string }>(
+      db,
+      manyIds,
+      (ph) => `SELECT id FROM products WHERE id IN (${ph})`
+    );
+    expect(chunkedRows.map((r) => r.id)).toEqual(["syn-prod-01"]);
+
+    // 2. Owner bootstrap sentinel blocks duplicate init & RBAC blocks order_fulfilment from viewing bank slips
+    const owner = await createInitialOwnerAdmin(
+      { email: "owner@sowess.local", displayName: "Owner", password: "OwnerStrongPass123!" },
+      db
+    );
+    await expect(
+      createInitialOwnerAdmin(
+        { email: "second@sowess.local", displayName: "Attacker", password: "OwnerStrongPass123!" },
+        db
+      )
+    ).rejects.toThrow("already been initialized");
+
+    await createStaffAdminUser(
+      owner.id,
+      {
+        email: "pack@sowess.local",
+        displayName: "Packing Staff",
+        roleCode: "order_fulfilment",
+        password: "StaffStrongPass123!",
+      },
+      db
+    );
+    const packAuth = await authenticateAdmin("pack@sowess.local", "StaffStrongPass123!", db);
+    const ownerAuth = await authenticateAdmin("owner@sowess.local", "OwnerStrongPass123!", db);
+
+    const ord = await createGuestOrderAtomic(
+      {
+        idempotencyKey: "audit_state_machine_01",
+        locale: "th",
+        items: [{ variantId: "syn-prod-01-var-1", quantity: 1 }],
+        customer_name: "State Machine Test",
+        customer_phone: "02123456", // 8-digit phone allowed identically to saved addresses
+        customer_email: "",
+        shipping_address_line: "100 Rama 4",
+        subdistrict: "Khlong Toei",
+        district: "Khlong Toei",
+        province: "Bangkok",
+        postal_code: "10110",
+        delivery_note: "",
+        order_note: "",
+      },
+      db
+    );
+    expect(ord.ok).toBe(true);
+    if (!ord.ok) return;
+
+    // Unpaid order cannot be marked shipped or have tracking recorded
+    await expect(
+      updateOrderFulfilmentAdmin(owner.id, ord.order.id, "shipped", db)
+    ).rejects.toThrow("verified as Paid");
+    await expect(
+      addOrderShipmentAdmin(
+        owner.id,
+        {
+          orderId: ord.order.id,
+          carrierName: "EMS",
+          trackingNumber: "EF000111222TH",
+          notes: "",
+          markAsShipped: true,
+        },
+        db
+      )
+    ).rejects.toThrow("verified as Paid");
+
+    const slip = await submitGuestPaymentSlip(
+      {
+        orderRef: ord.orderRef,
+        guestToken: ord.guestToken!,
+        fileBytes: VALID_PNG,
+        declaredMime: "image/png",
+      },
+      db,
+      storage
+    );
+    expect(slip.ok).toBe(true);
+    if (!slip.ok) return;
+
+    // order_fulfilment MUST NOT access private customer payment slips; Owner CAN
+    expect(
+      await getAuthorizedPaymentSlipObject(
+        { submissionId: slip.submission.id, admin: packAuth!.admin },
+        db,
+        storage
+      )
+    ).toBeNull();
+    expect(
+      await getAuthorizedPaymentSlipObject(
+        { submissionId: slip.submission.id, admin: ownerAuth!.admin },
+        db,
+        storage
+      )
+    ).not.toBeNull();
+
+    // Approve -> Paid; attempting to downgrade Paid back to Rejected MUST fail
+    await reviewPaymentSubmissionAdmin(
+      owner.id,
+      { submissionId: slip.submission.id, decision: "approved", reviewNote: "OK" },
+      db
+    );
+    await expect(
+      reviewPaymentSubmissionAdmin(
+        owner.id,
+        { submissionId: slip.submission.id, decision: "rejected", reviewNote: "Downgrade attempt" },
+        db
+      )
+    ).rejects.toThrow("already finalized");
+
+    // Rejected unpaid order releases stock automatically after expiry; cancelled order cannot be reopened
+    const ord2 = await createGuestOrderAtomic(
+      {
+        idempotencyKey: "audit_rejected_expire_02",
+        locale: "th",
+        items: [{ variantId: "syn-prod-01-var-1", quantity: 1 }],
+        customer_name: "Rejected Slip Test",
+        customer_phone: "0812345678",
+        customer_email: "",
+        shipping_address_line: "100 Rama 4",
+        subdistrict: "Khlong Toei",
+        district: "Khlong Toei",
+        province: "Bangkok",
+        postal_code: "10110",
+        delivery_note: "",
+        order_note: "",
+      },
+      db
+    );
+    expect(ord2.ok).toBe(true);
+    if (!ord2.ok) return;
+    const slip2 = await submitGuestPaymentSlip(
+      {
+        orderRef: ord2.orderRef,
+        guestToken: ord2.guestToken!,
+        fileBytes: VALID_PNG,
+        declaredMime: "image/png",
+      },
+      db,
+      storage
+    );
+    expect(slip2.ok).toBe(true);
+    if (!slip2.ok) return;
+    await reviewPaymentSubmissionAdmin(
+      owner.id,
+      { submissionId: slip2.submission.id, decision: "rejected", reviewNote: "Blurry" },
+      db
+    );
+    const expiry = await releaseExpiredReservations(db, new Date(Date.now() + 3 * 3600 * 1000));
+    expect(expiry.releasedOrders).toBe(1);
+    await expect(
+      updateOrderFulfilmentAdmin(owner.id, ord2.order.id, "unfulfilled", db)
+    ).rejects.toThrow("cannot be reopened");
+
+    // 3. SEO preservation on product edit + compare_at_satang price raise + SKU auto-uppercase + 8-digit phone
+    await db.run(
+      "UPDATE products SET seo_title_th = 'SEO เดิม', seo_title_en = 'Keep SEO' WHERE id = 'syn-prod-01'"
+    );
+    const prodBefore = (await db.get<{
+      slug: string;
+      title_th: string;
+      title_en: string;
+      description_th: string;
+      description_en: string;
+      category_slug: string;
+      collection_slug: string;
+      size_guide_th: string;
+      size_guide_en: string;
+      status: "active";
+    }>("SELECT * FROM products WHERE id = 'syn-prod-01'"))!;
+    await updateProductAdmin(owner.id, "syn-prod-01", { ...prodBefore }, db);
+    const prodAfter = await db.get<{ seo_title_th: string; seo_title_en: string }>(
+      "SELECT seo_title_th, seo_title_en FROM products WHERE id = 'syn-prod-01'"
+    );
+    expect(prodAfter?.seo_title_th).toBe("SEO เดิม");
+    expect(prodAfter?.seo_title_en).toBe("Keep SEO");
+
+    await db.run(
+      "UPDATE product_variants SET compare_at_satang = 150000 WHERE id = 'syn-prod-01-var-1'"
+    );
+    await expect(
+      updateVariantStockAndPriceAdmin(
+        owner.id,
+        "syn-prod-01-var-1",
+        {
+          price_satang: 200000, // higher than old compare_at_satang -> auto-clears compare_at_satang
+          ready_stock_qty: 4,
+          preorder_enabled: 0,
+          preorder_cap_qty: null,
+          preorder_eta_th: "",
+          preorder_eta_en: "",
+          is_active: 1,
+        },
+        db
+      )
+    ).resolves.toBeUndefined();
+
+    const parsedSku = variantFormSchema.safeParse({
+      sku: "sws-boxy-m",
+      color_th: "ดำ",
+      color_en: "Black",
+      size: "M",
+      price_thb: "1290",
+      ready_stock_qty: 0,
+      preorder_enabled: false,
+      preorder_cap_qty: "",
+    });
+    expect(parsedSku.success).toBe(true);
+    if (parsedSku.success) expect(parsedSku.data.sku).toBe("SWS-BOXY-M");
+
+    const phoneOk = guestCheckoutSchema.safeParse({
+      idempotencyKey: "phone_8_digits_check",
+      locale: "th",
+      items: [{ variantId: "syn-prod-01-var-0", quantity: 1 }],
+      customer_name: "Test User",
+      customer_phone: "02123456",
+      customer_email: "",
+      shipping_address_line: "100 Rama 4",
+      subdistrict: "A",
+      district: "B",
+      province: "Bangkok",
+      postal_code: "10110",
+      accepted_policies: true,
+    });
+    expect(phoneOk.success).toBe(true);
   });
 });

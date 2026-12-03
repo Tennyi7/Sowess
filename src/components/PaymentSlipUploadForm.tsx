@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Upload } from "lucide-react";
 import type { Locale } from "@/lib/i18n";
@@ -15,6 +15,7 @@ export function PaymentSlipUploadForm({
   locale: Locale;
 }) {
   const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [transferredAtNote, setTransferredAtNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -42,13 +43,24 @@ export function PaymentSlipUploadForm({
         method: "POST",
         body: fd,
       });
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as { error?: string; code?: string };
       if (!res.ok) {
+        if (res.status === 503 || data.code === "STORAGE_UNCONFIGURED") {
+          setError(
+            isTh
+              ? "ระบบอัปโหลดสลิปยังไม่เปิดใช้งานบนเว็บพรีวิวนี้ คำสั่งซื้อของคุณถูกบันทึกไว้อย่างปลอดภัยแล้ว กรุณาติดต่อ @sowess.bkk หากต้องการแจ้งชำระเงิน"
+              : "Slip upload storage is not enabled on this preview deployment yet. Your order is safely recorded — please contact @sowess.bkk if needed."
+          );
+          return;
+        }
         setError(data.error ?? (isTh ? "อัปโหลดสลิปไม่สำเร็จ" : "Unable to upload payment slip."));
         return;
       }
       setFile(null);
       setTransferredAtNote("");
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
       setSuccess(
         isTh
           ? "ส่งสลิปเรียบร้อยแล้ว — สถานะเปลี่ยนเป็นรอตรวจสอบการชำระเงิน (แอดมินจะตรวจยอดจริงก่อนยืนยัน Paid)"
@@ -80,6 +92,7 @@ export function PaymentSlipUploadForm({
           {isTh ? "เลือกไฟล์สลิปโอนเงิน (JPG / PNG / WebP สูงสุด 5 MB)" : "Select Payment Slip (JPG / PNG / WebP, max 5 MB)"}
         </label>
         <input
+          ref={fileInputRef}
           type="file"
           required
           accept="image/jpeg,image/png,image/webp"

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { getAdminLocale, tAdmin } from "@/lib/admin-i18n";
 import { getCurrentAdmin, hasAnyAdminUser } from "@/lib/auth/admin-auth";
+import { formatBangkokDateTime } from "@/lib/bangkok-time";
 import { listAdminOrders } from "@/lib/db/orders";
 import { formatThb } from "@/lib/money";
 
@@ -68,7 +69,7 @@ export default async function AdminOrdersPage() {
                 <th className="p-3">{tAdmin(locale, "ยอดรวมสุทธิ", "Grand Total")}</th>
                 <th className="p-3">{tAdmin(locale, "การชำระเงิน", "Payment")}</th>
                 <th className="p-3">{tAdmin(locale, "การจัดส่ง", "Fulfilment")}</th>
-                <th className="p-3">{tAdmin(locale, "เวลาสั่ง (UTC)", "Created (UTC)")}</th>
+                <th className="p-3">{tAdmin(locale, "เวลาสั่ง (เวลาไทย)", "Created (UTC+7)")}</th>
                 <th className="p-3 text-right">{tAdmin(locale, "จัดการ", "Action")}</th>
               </tr>
             </thead>
@@ -118,7 +119,7 @@ export default async function AdminOrdersPage() {
                       {o.fulfilment_status}
                     </td>
                     <td className="p-3 font-mono-archival text-[11px] text-[#595959]">
-                      {o.created_at}
+                      {formatBangkokDateTime(o.created_at)}
                     </td>
                     <td className="p-3 text-right">
                       <Link

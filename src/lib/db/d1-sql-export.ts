@@ -26,6 +26,9 @@ export async function buildD1SchemaAndRolesSql(): Promise<string> {
     "-- SOWESS BKK — Idempotent Cloudflare D1 Schema + Base RBAC Roles",
     INITIAL_CATALOGUE_SQL.trim(),
     "",
+    "-- Customer orders index (safe on fresh D1 where orders.customer_id exists)",
+    "CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id);",
+    "",
     "-- Base RBAC Roles",
   ];
 

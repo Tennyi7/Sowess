@@ -23,7 +23,7 @@ export const guestCheckoutSchema = z.object({
   customer_phone: z
     .string()
     .trim()
-    .min(9, "Valid phone number is required")
+    .min(8, "Valid phone number is required")
     .max(24)
     .regex(/^[0-9+\-\s()]+$/, "Invalid phone characters"),
   customer_email: z
@@ -65,7 +65,7 @@ export const shippingSettingsSchema = z
   })
   .superRefine((data, ctx) => {
     const cleaned = data.shipping_flat_rate_thb.replace(/,/g, "");
-    if (cleaned === "0" || cleaned === "0.00") return;
+    if (cleaned === "0" || cleaned === "0.0" || cleaned === "0.00") return;
     try {
       parseThbToSatang(cleaned);
     } catch {

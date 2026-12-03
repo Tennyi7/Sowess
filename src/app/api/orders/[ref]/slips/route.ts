@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import { isAllowedSameOrigin } from "@/lib/security/origin-guard";
+import { MAX_IMAGE_UPLOAD_BYTES } from "@/lib/security/upload-validation";
 import { getCurrentCustomer } from "@/lib/auth/customer-auth";
 import { submitGuestPaymentSlip } from "@/lib/db/payments";
 
@@ -47,6 +48,12 @@ export async function POST(
   }
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "Please attach a payment slip image." }, { status: 400 });
+  }
+  if (file.size === 0 || file.size > MAX_IMAGE_UPLOAD_BYTES) {
+    return NextResponse.json(
+      { error: "Image must be between 1 byte and 5 MB.", code: "FILE_TOO_LARGE" },
+      { status: 400 }
+    );
   }
 
   const arrayBuffer = await file.arrayBuffer();

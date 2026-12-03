@@ -9,9 +9,11 @@ const initialState: ActionState = {};
 export function AdminAuthForm({
   mode,
   locale = "th",
+  requireBootstrapSecret = false,
 }: {
   mode: "setup" | "login";
   locale?: AdminLocale;
+  requireBootstrapSecret?: boolean;
 }) {
   const action = mode === "setup" ? setupInitialOwnerAction : adminLoginAction;
   const [state, formAction, pending] = useActionState(action, initialState);
@@ -90,6 +92,21 @@ export function AdminAuthForm({
             className="mt-1.5 h-11 w-full border border-[#E2E1DD] px-3 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
           />
         </div>
+
+        {mode === "setup" && requireBootstrapSecret && (
+          <div>
+            <label className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]">
+              {isTh ? "รหัสยืนยันการตั้งค่าระบบ (Bootstrap Secret)" : "Setup Authorization Secret"}
+            </label>
+            <input
+              type="password"
+              name="bootstrap_secret"
+              required
+              autoComplete="off"
+              className="mt-1.5 h-11 w-full border border-[#E2E1DD] px-3 text-sm text-[#111111] focus:border-[#111111] focus:outline-none"
+            />
+          </div>
+        )}
 
         <button
           type="submit"

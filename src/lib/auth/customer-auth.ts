@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { getDb, type DbAdapter } from "@/lib/db/adapter";
 import {
+  DUMMY_PBKDF2_HASH,
   generateRandomHex,
   hashPassword,
   recordAuditLog,
@@ -67,31 +68,43 @@ export async function registerCustomer(
     now.getTime() + CUSTOMER_SESSION_TTL_DAYS * 24 * 3600 * 1000
   ).toISOString();
 
-  await db.withTransaction(async (tx) => {
-    await tx.run(
-      `INSERT INTO customers (id, email, password_hash, full_name, phone, is_active, last_login_at, deleted_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 1, ?, NULL, ?, ?)`,
-      [id, normalizedEmail, passwordHash, fullName, phone, nowIso, nowIso, nowIso]
-    );
+  try {
+    await db.withTransaction(async (tx) => {
+      await tx.run(
+        `INSERT INTO customers (id, email, password_hash, full_name, phone, is_active, last_login_at, deleted_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 1, ?, NULL, ?, ?)`,
+        [id, normalizedEmail, passwordHash, fullName, phone, nowIso, nowIso, nowIso]
+      );
 
-    await tx.run(
-      `INSERT INTO customer_sessions (id, customer_id, token_hash, expires_at, created_at)
-       VALUES (?, ?, ?, ?, ?)`,
-      [`cses-${generateRandomHex(8)}`, id, tokenHash, expiresAt, nowIso]
-    );
+      await tx.run(
+        `INSERT INTO customer_sessions (id, customer_id, token_hash, expires_at, created_at)
+         VALUES (?, ?, ?, ?, ?)`,
+        [`cses-${generateRandomHex(8)}`, id, tokenHash, expiresAt, nowIso]
+      );
 
-    await recordAuditLog(
-      {
-        actorType: "customer",
-        actorId: id,
-        action: "CUSTOMER_REGISTERED",
-        entityType: "customer",
-        entityId: id,
-        afterJson: JSON.stringify({ registered: true }),
-      },
-      tx
-    );
-  });
+      await recordAuditLog(
+        {
+          actorType: "customer",
+          actorId: id,
+          action: "CUSTOMER_REGISTERED",
+          entityType: "customer",
+          entityId: id,
+          afterJson: JSON.stringify({ registered: true }),
+        },
+        tx
+      );
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    if (msg.includes("UNIQUE") || msg.includes("customers.email")) {
+      return {
+        ok: false,
+        code: "EMAIL_EXISTS",
+        message: "An account with this email already exists.",
+      };
+    }
+    throw err;
+  }
 
   return {
     ok: true,
@@ -122,6 +135,8 @@ export async function authenticateCustomer(
   );
 
   if (!row || row.is_active !== 1 || row.deleted_at !== null) {
+    // Run dummy PBKDF2 verification to mitigate timing-based account enumeration
+    await verifyPassword(password, DUMMY_PBKDF2_HASH);
     return null;
   }
 
@@ -136,6 +151,8 @@ export async function authenticateCustomer(
     now.getTime() + CUSTOMER_SESSION_TTL_DAYS * 24 * 3600 * 1000
   ).toISOString();
 
+  await db.run("DELETE FROM customer_sessions WHERE expires_at <= ?", [nowIso]);
+  await db.run("DELETE FROM customer_password_resets WHERE expires_at <= ?", [nowIso]);
   await db.run(
     `INSERT INTO customer_sessions (id, customer_id, token_hash, expires_at, created_at)
      VALUES (?, ?, ?, ?, ?)`,

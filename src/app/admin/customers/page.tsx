@@ -4,6 +4,7 @@ import { AdminShell } from "@/components/AdminShell";
 import { AdminCustomerResetButton } from "@/components/AdminCustomerResetButton";
 import { getAdminLocale, tAdmin } from "@/lib/admin-i18n";
 import { getCurrentAdmin, hasAnyAdminUser } from "@/lib/auth/admin-auth";
+import { formatBangkokDateTime } from "@/lib/bangkok-time";
 import { listCustomersForAdmin } from "@/lib/db/customers";
 
 export const dynamic = "force-dynamic";
@@ -104,12 +105,12 @@ export default async function AdminCustomersPage() {
                       <td className="px-4 py-3 font-mono-archival text-[10px] text-[#595959]">
                         <p>
                           {tAdmin(locale, "สมัคร: ", "Joined: ")}
-                          {c.created_at.slice(0, 10)}
+                          {formatBangkokDateTime(c.created_at)}
                         </p>
                         {c.last_login_at && (
                           <p>
                             {tAdmin(locale, "ล่าสุด: ", "Last: ")}
-                            {c.last_login_at.slice(0, 16)}
+                            {formatBangkokDateTime(c.last_login_at)}
                           </p>
                         )}
                       </td>

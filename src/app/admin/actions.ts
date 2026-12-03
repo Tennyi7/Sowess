@@ -1,10 +1,11 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { ADMIN_LOCALE_COOKIE, normalizeAdminLocale } from "@/lib/admin-i18n";
+import { consumeRateLimit } from "@/lib/security/rate-limit";
 import {
   authenticateAdmin,
   changeOwnAdminPassword,
@@ -61,10 +62,39 @@ export interface ActionState {
   success?: string;
 }
 
+async function getAdminActionClientIp(): Promise<string> {
+  try {
+    const h = await headers();
+    return (
+      h.get("cf-connecting-ip") ||
+      h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      "local"
+    );
+  } catch {
+    return "local";
+  }
+}
+
 export async function setupInitialOwnerAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const ip = await getAdminActionClientIp();
+  const setupRate = consumeRateLimit(`admin-setup:${ip}`, 5, 15 * 60 * 1000);
+  if (!setupRate.allowed) {
+    return {
+      error: `Too many setup attempts. Try again in ${setupRate.retryAfterSec} seconds.`,
+    };
+  }
+
+  const requiredBootstrapSecret = process.env.ADMIN_BOOTSTRAP_SECRET?.trim();
+  if (requiredBootstrapSecret) {
+    const providedSecret = String(formData.get("bootstrap_secret") ?? "").trim();
+    if (!providedSecret || providedSecret !== requiredBootstrapSecret) {
+      return { error: "Invalid setup authorization code (ADMIN_BOOTSTRAP_SECRET)." };
+    }
+  }
+
   const parsed = adminSetupSchema.safeParse({
     email: formData.get("email"),
     display_name: formData.get("display_name"),
@@ -105,7 +135,12 @@ export async function adminLoginAction(
     return { error: "Invalid email or password format." };
   }
 
-  const rateKey = parsed.data.email.toLowerCase();
+  const ip = await getAdminActionClientIp();
+  const ipRate = consumeRateLimit(`admin-login-ip:${ip}`, 20, 15 * 60 * 1000);
+  if (!ipRate.allowed) {
+    return { error: `Too many login attempts. Try again in ${ipRate.retryAfterSec} seconds.` };
+  }
+  const rateKey = `${ip}:${parsed.data.email.toLowerCase()}`;
   const limit = checkLoginRateLimit(rateKey);
   if (!limit.allowed) {
     return { error: `Too many login attempts. Try again in ${limit.retryAfterSec} seconds.` };
@@ -208,7 +243,13 @@ export async function updateProductAction(
   }
 
   try {
-    await updateProductAdmin(admin.id, productId, parsed.data);
+    await updateProductAdmin(admin.id, productId, {
+      ...parsed.data,
+      seo_title_th: formData.has("seo_title_th") ? parsed.data.seo_title_th : undefined,
+      seo_title_en: formData.has("seo_title_en") ? parsed.data.seo_title_en : undefined,
+      seo_desc_th: formData.has("seo_desc_th") ? parsed.data.seo_desc_th : undefined,
+      seo_desc_en: formData.has("seo_desc_en") ? parsed.data.seo_desc_en : undefined,
+    });
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to update product" };
   }
@@ -222,7 +263,12 @@ export async function updateProductAction(
 }
 
 export async function archiveProductAction(formData: FormData): Promise<void> {
-  const admin = await requireAdminPermission("products:write");
+  let admin;
+  try {
+    admin = await requireAdminPermission("products:write");
+  } catch {
+    redirect("/admin/login");
+  }
   const productId = String(formData.get("product_id") ?? "");
   if (!productId) return;
   await archiveProductAdmin(admin.id, productId);
@@ -264,6 +310,19 @@ export async function createVariantAction(
 
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Invalid variant data" };
+  }
+
+  // Least-privilege RBAC: roles without `inventory:adjust` (e.g. catalogue_editor) cannot inject initial stock or pre-order caps
+  if (
+    !admin.permissions.includes("inventory:adjust") &&
+    (parsed.data.ready_stock_qty > 0 ||
+      parsed.data.preorder_enabled ||
+      parsed.data.preorder_cap_qty !== null)
+  ) {
+    return {
+      error:
+        "Inventory permission (`inventory:adjust`) is required to set stock quantity or pre-order caps. Create with 0 stock and ask a Store Manager or Owner to stock it.",
+    };
   }
 
   try {
@@ -642,6 +701,13 @@ export async function changeOwnAdminPasswordAction(
   const admin = await getCurrentAdmin();
   if (!admin) {
     return { error: "Unauthorized — Please sign in again." };
+  }
+
+  const pwRate = consumeRateLimit(`admin-pw:${admin.id}`, 6, 15 * 60 * 1000);
+  if (!pwRate.allowed) {
+    return {
+      error: `Too many password attempts. Please retry in ${pwRate.retryAfterSec} seconds.`,
+    };
   }
 
   const currentPassword = String(formData.get("current_password") ?? "");

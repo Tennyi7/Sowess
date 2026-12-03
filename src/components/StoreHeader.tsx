@@ -2,11 +2,12 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Menu, Search, ShoppingBag, User, X } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useCart } from "@/components/CartContext";
-import { getDictionary, switchLocalePath, type Locale } from "@/lib/i18n";
+import { LocaleSwitchLinks } from "@/components/LocaleSwitchLinks";
+import { getDictionary, type Locale } from "@/lib/i18n";
 
 interface StoreHeaderProps {
   locale: Locale;
@@ -16,14 +17,10 @@ interface StoreHeaderProps {
 export function StoreHeader({ locale, customerName = null }: StoreHeaderProps) {
   const dict = getDictionary(locale);
   const { totalCount, openDrawer } = useCart();
-  const pathname = usePathname() || `/${locale}`;
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
-
-  const otherLocale: Locale = locale === "th" ? "en" : "th";
-  const switchedHref = switchLocalePath(pathname, otherLocale);
 
   const navLinks = [
     { href: `/${locale}/shop`, label: dict.nav.shop },
@@ -94,27 +91,7 @@ export function StoreHeader({ locale, customerName = null }: StoreHeaderProps) {
             className="hidden sm:inline-flex items-center gap-1 font-mono-archival text-[11px] tracking-[0.12em]"
             aria-label="Language Switcher"
           >
-            <Link
-              href={locale === "th" ? pathname : switchedHref}
-              className={`px-1.5 py-1 ${
-                locale === "th"
-                  ? "text-[#111111] font-semibold underline underline-offset-4"
-                  : "text-[#8C8C8C] hover:text-[#111111]"
-              }`}
-            >
-              TH
-            </Link>
-            <span className="text-[#E2E1DD]">/</span>
-            <Link
-              href={locale === "en" ? pathname : switchedHref}
-              className={`px-1.5 py-1 ${
-                locale === "en"
-                  ? "text-[#111111] font-semibold underline underline-offset-4"
-                  : "text-[#8C8C8C] hover:text-[#111111]"
-              }`}
-            >
-              EN
-            </Link>
+            <LocaleSwitchLinks locale={locale} variant="light" />
           </div>
 
           <Link
@@ -236,22 +213,12 @@ export function StoreHeader({ locale, customerName = null }: StoreHeaderProps) {
               <span className="font-mono-archival text-[11px] tracking-[0.12em] text-[#595959]">
                 {dict.footer.languageLabel}
               </span>
-              <div className="flex items-center gap-3 font-mono-archival text-xs">
-                <Link
-                  href={switchLocalePath(pathname, "th")}
-                  onClick={() => setMobileOpen(false)}
-                  className={locale === "th" ? "font-bold underline" : "text-[#8C8C8C]"}
-                >
-                  TH
-                </Link>
-                <span className="text-[#E2E1DD]">/</span>
-                <Link
-                  href={switchLocalePath(pathname, "en")}
-                  onClick={() => setMobileOpen(false)}
-                  className={locale === "en" ? "font-bold underline" : "text-[#8C8C8C]"}
-                >
-                  EN
-                </Link>
+              <div className="flex items-center gap-2 font-mono-archival text-xs">
+                <LocaleSwitchLinks
+                  locale={locale}
+                  variant="light"
+                  onNavigate={() => setMobileOpen(false)}
+                />
               </div>
             </div>
           </div>

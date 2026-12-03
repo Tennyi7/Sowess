@@ -1,4 +1,4 @@
-import { getDb, type DbAdapter, type SqlValue } from "@/lib/db/adapter";
+import { getDb, queryInChunks, type DbAdapter, type SqlValue } from "@/lib/db/adapter";
 import { generateRandomHex, recordAuditLog } from "@/lib/auth/admin-auth";
 
 export interface ProductRow {
@@ -115,10 +115,12 @@ function hydrateProducts(
   return products.map((product) => {
     const pVariants = variantsByProduct.get(product.id) ?? [];
     const pImages = imagesByProduct.get(product.id) ?? [];
-    const prices = pVariants.map((v) => v.price_satang);
+    const activeVariants = pVariants.filter((v) => v.is_active === 1);
+    const pricedVariants = activeVariants.length > 0 ? activeVariants : pVariants;
+    const prices = pricedVariants.map((v) => v.price_satang);
     const minPriceSatang = prices.length ? Math.min(...prices) : 0;
     const maxPriceSatang = prices.length ? Math.max(...prices) : 0;
-    const preorderVariant = pVariants.find((v) => v.preorder_enabled === 1);
+    const preorderVariant = activeVariants.find((v) => v.preorder_enabled === 1);
 
     return {
       ...product,
@@ -173,15 +175,16 @@ export async function listPublicProducts(
   if (products.length === 0) return [];
 
   const ids = products.map((p) => p.id);
-  const placeholders = ids.map(() => "?").join(",");
   const [variants, images] = await Promise.all([
-    db.all<ProductVariantRow>(
-      `SELECT * FROM product_variants WHERE product_id IN (${placeholders}) ORDER BY created_at ASC`,
-      ids
+    queryInChunks<ProductVariantRow>(
+      db,
+      ids,
+      (ph) => `SELECT * FROM product_variants WHERE product_id IN (${ph}) ORDER BY created_at ASC`
     ),
-    db.all<ProductImageRow>(
-      `SELECT * FROM product_images WHERE product_id IN (${placeholders}) ORDER BY sort_order ASC`,
-      ids
+    queryInChunks<ProductImageRow>(
+      db,
+      ids,
+      (ph) => `SELECT * FROM product_images WHERE product_id IN (${ph}) ORDER BY sort_order ASC`
     ),
   ]);
 
@@ -352,7 +355,23 @@ export async function createProductAdmin(
 export async function updateProductAdmin(
   adminId: string,
   productId: string,
-  data: Omit<ProductRow, "id" | "is_synthetic" | "archived_at" | "created_at" | "updated_at">,
+  data: Omit<
+    ProductRow,
+    | "id"
+    | "is_synthetic"
+    | "archived_at"
+    | "created_at"
+    | "updated_at"
+    | "seo_title_th"
+    | "seo_title_en"
+    | "seo_desc_th"
+    | "seo_desc_en"
+  > & {
+    seo_title_th?: string;
+    seo_title_en?: string;
+    seo_desc_th?: string;
+    seo_desc_en?: string;
+  },
   dbArg?: DbAdapter
 ): Promise<void> {
   const db = dbArg ?? (await getDb());
@@ -378,10 +397,10 @@ export async function updateProductAdmin(
       data.collection_slug,
       data.size_guide_th,
       data.size_guide_en,
-      data.seo_title_th,
-      data.seo_title_en,
-      data.seo_desc_th,
-      data.seo_desc_en,
+      data.seo_title_th ?? before.seo_title_th,
+      data.seo_title_en ?? before.seo_title_en,
+      data.seo_desc_th ?? before.seo_desc_th,
+      data.seo_desc_en ?? before.seo_desc_en,
       data.status,
       archivedAt,
       now,
@@ -533,15 +552,20 @@ export async function updateVariantStockAndPriceAdmin(
       `Pre-order cap cannot be lower than already-ordered pre-order qty (${before.preorder_ordered_qty})`
     );
   }
+  const nextCompareAt =
+    before.compare_at_satang !== null && before.compare_at_satang < data.price_satang
+      ? null
+      : before.compare_at_satang;
   const now = new Date().toISOString();
   await db.run(
     `UPDATE product_variants SET
-      price_satang = ?, ready_stock_qty = ?, preorder_enabled = ?,
+      price_satang = ?, compare_at_satang = ?, ready_stock_qty = ?, preorder_enabled = ?,
       preorder_cap_qty = ?, preorder_eta_th = ?, preorder_eta_en = ?,
       is_active = ?, updated_at = ?
      WHERE id = ?`,
     [
       data.price_satang,
+      nextCompareAt,
       data.ready_stock_qty,
       data.preorder_enabled,
       data.preorder_cap_qty,

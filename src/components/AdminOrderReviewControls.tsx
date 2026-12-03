@@ -8,6 +8,7 @@ import {
   type ActionState,
 } from "@/app/admin/actions";
 import type { AdminLocale } from "@/lib/admin-i18n";
+import { formatBangkokDateTime } from "@/lib/bangkok-time";
 import type { OrderRow } from "@/lib/db/orders";
 import type { PaymentSubmissionRow } from "@/lib/db/payments";
 
@@ -16,11 +17,13 @@ const initialState: ActionState = {};
 export function AdminPaymentReviewBox({
   submission,
   orderPaymentStatus,
+  orderFulfilmentStatus = "unfulfilled",
   canVerifyPayments = true,
   locale = "th",
 }: {
   submission: PaymentSubmissionRow;
   orderPaymentStatus: OrderRow["payment_status"];
+  orderFulfilmentStatus?: OrderRow["fulfilment_status"];
   canVerifyPayments?: boolean;
   locale?: AdminLocale;
 }) {
@@ -28,6 +31,10 @@ export function AdminPaymentReviewBox({
   const [confirmPaid, setConfirmPaid] = useState(false);
   const [note, setNote] = useState(submission.review_note ?? "");
   const isTh = locale === "th";
+  const isReviewLocked =
+    orderPaymentStatus === "paid" ||
+    orderPaymentStatus === "refunded" ||
+    orderFulfilmentStatus === "cancelled";
 
   return (
     <div className="space-y-4 border border-[#E2E1DD] bg-white p-5">
@@ -52,7 +59,7 @@ export function AdminPaymentReviewBox({
       <div className="text-[11px] text-[#595959] space-y-0.5 font-mono-archival">
         <p>
           {isTh ? "อัปโหลดเมื่อ: " : "Uploaded: "}
-          {submission.created_at}
+          {formatBangkokDateTime(submission.created_at)}
         </p>
         <p>
           {isTh ? "ไฟล์: " : "File: "}
@@ -78,6 +85,17 @@ export function AdminPaymentReviewBox({
       )}
 
       {canVerifyPayments ? (
+        isReviewLocked ? (
+          <p className="border-t border-[#E2E1DD] pt-3 font-mono-archival text-[10px] text-[#595959]">
+            {orderFulfilmentStatus === "cancelled"
+              ? isTh
+                ? "คำสั่งซื้อนี้ถูกยกเลิกแล้ว ไม่สามารถเปลี่ยนสถานะชำระเงินได้"
+                : "Order is cancelled — payment review controls are locked."
+              : isTh
+                ? "ยืนยันชำระเงินเสร็จสิ้นแล้ว (Paid/Refunded) — ล็อกการแก้ไขสถานะสลิปเพื่อความปลอดภัย"
+                : "Payment is finalized (Paid/Refunded) — slip review controls are locked."}
+          </p>
+        ) : (
         <>
           <div>
             <label className="block font-mono-archival text-[10px] uppercase text-[#595959]">
@@ -95,84 +113,83 @@ export function AdminPaymentReviewBox({
             />
           </div>
 
-          {orderPaymentStatus !== "paid" && (
-            <div className="space-y-2 pt-1">
-              {!confirmPaid ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirmPaid(true)}
-                  className="h-10 w-full bg-[#244D36] font-mono-archival text-[11px] font-medium tracking-[0.1em] uppercase text-white hover:bg-[#1B3A28]"
-                >
+          <div className="space-y-2 pt-1">
+            {!confirmPaid ? (
+              <button
+                type="button"
+                onClick={() => setConfirmPaid(true)}
+                className="h-10 w-full bg-[#244D36] font-mono-archival text-[11px] font-medium tracking-[0.1em] uppercase text-white hover:bg-[#1B3A28]"
+              >
+                {isTh
+                  ? "ยืนยันชำระเงินแล้ว (เช็กยอดธนาคารจริงก่อน)"
+                  : "MARK PAYMENT PAID (VERIFY BANK FIRST)"}
+              </button>
+            ) : (
+              <div className="border border-[#244D36] bg-[#F1F6F3] p-3 space-y-2">
+                <p className="text-xs font-medium text-[#244D36]">
                   {isTh
-                    ? "ยืนยันชำระเงินแล้ว (เช็กยอดธนาคารจริงก่อน)"
-                    : "MARK PAYMENT PAID (VERIFY BANK FIRST)"}
-                </button>
-              ) : (
-                <div className="border border-[#244D36] bg-[#F1F6F3] p-3 space-y-2">
-                  <p className="text-xs font-medium text-[#244D36]">
-                    {isTh
-                      ? "ยืนยันว่าตรวจสอบยอดเงินเข้าบัญชีธนาคารจริงแล้วใช่หรือไม่? ระบบจะตัดสต็อกที่จองไว้ถาวรและเปลี่ยนสถานะเป็น PAID"
-                      : "Confirm you verified the actual bank transfer receipt? This permanently consumes reserved stock and marks the order PAID."}
-                  </p>
-                  <div className="flex gap-2">
-                    <form action={formAction} className="flex-1">
-                      <input type="hidden" name="submission_id" value={submission.id} />
-                      <input type="hidden" name="decision" value="approved" />
-                      <input type="hidden" name="review_note" value={note} />
-                      <button
-                        type="submit"
-                        disabled={pending}
-                        className="h-9 w-full bg-[#244D36] font-mono-archival text-[10px] uppercase text-white"
-                      >
-                        {pending
-                          ? isTh
-                            ? "กำลังบันทึก..."
-                            : "SAVING..."
-                          : isTh
-                            ? "ใช่ ยืนยัน PAID"
-                            : "YES, CONFIRM PAID"}
-                      </button>
-                    </form>
+                    ? "ยืนยันว่าตรวจสอบยอดเงินเข้าบัญชีธนาคารจริงแล้วใช่หรือไม่? ระบบจะตัดสต็อกที่จองไว้ถาวรและเปลี่ยนสถานะเป็น PAID"
+                    : "Confirm you verified the actual bank transfer receipt? This permanently consumes reserved stock and marks the order PAID."}
+                </p>
+                <div className="flex gap-2">
+                  <form action={formAction} className="flex-1">
+                    <input type="hidden" name="submission_id" value={submission.id} />
+                    <input type="hidden" name="decision" value="approved" />
+                    <input type="hidden" name="review_note" value={note} />
                     <button
-                      type="button"
-                      onClick={() => setConfirmPaid(false)}
-                      className="h-9 border border-[#595959] bg-white px-4 font-mono-archival text-[10px] uppercase"
+                      type="submit"
+                      disabled={pending}
+                      className="h-9 w-full bg-[#244D36] font-mono-archival text-[10px] uppercase text-white"
                     >
-                      {isTh ? "ยกเลิก" : "Cancel"}
+                      {pending
+                        ? isTh
+                          ? "กำลังบันทึก..."
+                          : "SAVING..."
+                        : isTh
+                          ? "ใช่ ยืนยัน PAID"
+                          : "YES, CONFIRM PAID"}
                     </button>
-                  </div>
+                  </form>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmPaid(false)}
+                    className="h-9 border border-[#595959] bg-white px-4 font-mono-archival text-[10px] uppercase"
+                  >
+                    {isTh ? "ยกเลิก" : "Cancel"}
+                  </button>
                 </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-2">
-                <form action={formAction}>
-                  <input type="hidden" name="submission_id" value={submission.id} />
-                  <input type="hidden" name="decision" value="needs_review" />
-                  <input type="hidden" name="review_note" value={note} />
-                  <button
-                    type="submit"
-                    disabled={pending}
-                    className="h-9 w-full border border-[#111111] bg-white font-mono-archival text-[10px] tracking-[0.08em] uppercase hover:bg-[#F7F6F3]"
-                  >
-                    {isTh ? "รอตรวจสอบเพิ่ม" : "Needs Review"}
-                  </button>
-                </form>
-                <form action={formAction}>
-                  <input type="hidden" name="submission_id" value={submission.id} />
-                  <input type="hidden" name="decision" value="rejected" />
-                  <input type="hidden" name="review_note" value={note} />
-                  <button
-                    type="submit"
-                    disabled={pending}
-                    className="h-9 w-full border border-[#8F2D2D] bg-white font-mono-archival text-[10px] tracking-[0.08em] uppercase text-[#8F2D2D] hover:bg-[#8F2D2D] hover:text-white"
-                  >
-                    {isTh ? "ปฏิเสธสลิป" : "Reject Slip"}
-                  </button>
-                </form>
               </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2">
+              <form action={formAction}>
+                <input type="hidden" name="submission_id" value={submission.id} />
+                <input type="hidden" name="decision" value="needs_review" />
+                <input type="hidden" name="review_note" value={note} />
+                <button
+                  type="submit"
+                  disabled={pending}
+                  className="h-9 w-full border border-[#111111] bg-white font-mono-archival text-[10px] tracking-[0.08em] uppercase hover:bg-[#F7F6F3]"
+                >
+                  {isTh ? "รอตรวจสอบเพิ่ม" : "Needs Review"}
+                </button>
+              </form>
+              <form action={formAction}>
+                <input type="hidden" name="submission_id" value={submission.id} />
+                <input type="hidden" name="decision" value="rejected" />
+                <input type="hidden" name="review_note" value={note} />
+                <button
+                  type="submit"
+                  disabled={pending}
+                  className="h-9 w-full border border-[#8F2D2D] bg-white font-mono-archival text-[10px] tracking-[0.08em] uppercase text-[#8F2D2D] hover:bg-[#8F2D2D] hover:text-white"
+                >
+                  {isTh ? "ปฏิเสธสลิป" : "Reject Slip"}
+                </button>
+              </form>
             </div>
-          )}
+          </div>
         </>
+        )
       ) : (
         <p className="border-t border-[#E2E1DD] pt-3 font-mono-archival text-[10px] text-[#595959]">
           {isTh
@@ -214,6 +231,7 @@ export function AdminFulfilmentForms({
         {statusState.success && <p className="text-xs text-[#244D36]">{statusState.success}</p>}
         <div className="flex gap-2">
           <select
+            key={order.fulfilment_status}
             name="fulfilment_status"
             defaultValue={order.fulfilment_status}
             className="h-10 flex-1 border border-[#E2E1DD] bg-white px-3 text-xs"

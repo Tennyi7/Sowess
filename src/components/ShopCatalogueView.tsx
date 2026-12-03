@@ -9,6 +9,7 @@ interface ShopCatalogueViewProps {
   locale: Locale;
   heading: string;
   basePath: string;
+  isAvailabilityCollection?: boolean;
   products: ProductWithDetails[];
   activeSearch: string;
   activeCategory: string;
@@ -22,6 +23,7 @@ export function ShopCatalogueView({
   locale,
   heading,
   basePath,
+  isAvailabilityCollection = false,
   products,
   activeSearch,
   activeCategory,
@@ -36,12 +38,27 @@ export function ShopCatalogueView({
     const cat = overrides.category ?? activeCategory;
     const avail = overrides.availability ?? activeAvailability;
     const sort = overrides.sort ?? activeSort;
+    let targetPath = basePath;
+    if (isAvailabilityCollection && overrides.availability !== undefined) {
+      if (overrides.availability === "all") targetPath = `/${locale}/shop`;
+      else if (overrides.availability === "ready_to_ship")
+        targetPath = `/${locale}/collections/ready-to-ship`;
+      else if (overrides.availability === "pre_order")
+        targetPath = `/${locale}/collections/pre-order`;
+    }
     if (q) sp.set("q", q);
     if (cat && cat !== "all") sp.set("category", cat);
-    if (avail && avail !== "all") sp.set("availability", avail);
+    if (
+      avail &&
+      avail !== "all" &&
+      !targetPath.endsWith("/ready-to-ship") &&
+      !targetPath.endsWith("/pre-order")
+    ) {
+      sp.set("availability", avail);
+    }
     if (sort && sort !== "newest") sp.set("sort", sort);
     const qs = sp.toString();
-    return qs ? `${basePath}?${qs}` : basePath;
+    return qs ? `${targetPath}?${qs}` : targetPath;
   }
 
   return (

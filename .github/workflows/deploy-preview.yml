@@ -57,7 +57,7 @@ jobs:
             echo "::error::wrangler.jsonc still has the placeholder database_id (00000000-...). Replace it with your real Cloudflare D1 database_id first."
             exit 1
           fi
-          DB_NAME=$(node -e 'const fs=require("fs"); const cfg=JSON.parse(fs.readFileSync("wrangler.jsonc","utf8")); console.log(cfg.d1_databases[0].database_name);')
+          DB_NAME=$(node -e 'const fs=require("fs"); const raw=fs.readFileSync("wrangler.jsonc","utf8").replace(/^\s*\/\/.*$/gm,"").replace(/\/\*[\s\S]*?\*\//g,"").replace(/,\s*([}\]])/g,"$1"); const cfg=JSON.parse(raw); console.log(cfg.d1_databases[0].database_name);')
           echo "D1_DB_NAME=$DB_NAME" >> "$GITHUB_ENV"
           echo "Resolved Cloudflare D1 database name: $DB_NAME"
 

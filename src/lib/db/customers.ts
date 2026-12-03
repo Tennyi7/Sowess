@@ -1,4 +1,4 @@
-import { getDb, type DbAdapter } from "@/lib/db/adapter";
+import { getDb, queryInChunks, type DbAdapter } from "@/lib/db/adapter";
 import { generateRandomHex, recordAuditLog } from "@/lib/auth/admin-auth";
 import {
   releaseExpiredReservations,
@@ -319,10 +319,10 @@ export async function listCustomerOrders(
   if (orders.length === 0) return [];
 
   const ids = orders.map((o) => o.id);
-  const placeholders = ids.map(() => "?").join(",");
-  const allItems = await db.all<OrderItemRow>(
-    `SELECT * FROM order_items WHERE order_id IN (${placeholders})`,
-    ids
+  const allItems = await queryInChunks<OrderItemRow>(
+    db,
+    ids,
+    (ph) => `SELECT * FROM order_items WHERE order_id IN (${ph})`
   );
   const byOrder = new Map<string, OrderItemRow[]>();
   for (const item of allItems) {

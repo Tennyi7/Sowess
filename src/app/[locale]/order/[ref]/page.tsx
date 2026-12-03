@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { CopyTextButton } from "@/components/CopyTextButton";
 import { PaymentSlipUploadForm } from "@/components/PaymentSlipUploadForm";
+import { formatBangkokDateTime } from "@/lib/bangkok-time";
 import { BRAND_SLOGAN, getDictionary, isLocale } from "@/lib/i18n";
 import { getGuestOrderByRefAndToken } from "@/lib/db/orders";
 import {
@@ -121,11 +122,14 @@ export default async function GuestOrderDetailPage({
           >
             {dict.order.paymentStatuses[order.payment_status] ?? order.payment_status}
           </p>
-          {order.reservation_expires_at && order.payment_status === "awaiting_payment" && (
-            <p className="mt-2 font-mono-archival text-[11px] text-[#595959]">
-              {dict.order.reservationUntilLabel}: {order.reservation_expires_at}
-            </p>
-          )}
+          {order.reservation_expires_at &&
+            order.payment_status === "awaiting_payment" &&
+            order.fulfilment_status !== "cancelled" && (
+              <p className="mt-2 font-mono-archival text-[11px] text-[#595959]">
+                {dict.order.reservationUntilLabel}:{" "}
+                {formatBangkokDateTime(order.reservation_expires_at)}
+              </p>
+            )}
         </div>
 
         <div className="border border-[#E2E1DD] bg-[#F7F6F3] p-5">
@@ -290,7 +294,7 @@ export default async function GuestOrderDetailPage({
                       {sub.review_status}
                     </p>
                     <p className="font-mono-archival text-[10px] text-[#595959] truncate">
-                      {sub.created_at}
+                      {formatBangkokDateTime(sub.created_at)}
                     </p>
                     {sub.review_note && (
                       <p className="mt-1 text-[11px] text-[#111111]">{sub.review_note}</p>
@@ -310,29 +314,32 @@ export default async function GuestOrderDetailPage({
             {dict.order.itemsHeading}
           </h2>
           <div className="divide-y divide-[#E2E1DD]">
-            {order.items.map((item) => (
-              <div key={item.id} className="flex justify-between gap-4 py-4 text-xs">
-                <div>
-                  <p className="font-medium text-sm text-[#111111]">
-                    {isTh ? item.product_title_th : item.product_title_en}
-                  </p>
-                  <p className="mt-0.5 text-[#595959]">
-                    {isTh ? item.variant_label_th : item.variant_label_en} •{" "}
-                    <span className="font-mono-archival">{item.sku}</span> × {item.quantity}
-                  </p>
-                  <p className="mt-1 font-mono-archival text-[10px] uppercase text-[#595959]">
-                    {item.fulfilment_type === "ready_to_ship"
-                      ? dict.availability.readyToShip
-                      : `${dict.availability.preOrder} — ${
-                          isTh ? item.preorder_eta_snapshot_th : item.preorder_eta_snapshot_en
-                        }`}
+            {order.items.map((item) => {
+              const eta = isTh ? item.preorder_eta_snapshot_th : item.preorder_eta_snapshot_en;
+              return (
+                <div key={item.id} className="flex justify-between gap-4 py-4 text-xs">
+                  <div>
+                    <p className="font-medium text-sm text-[#111111]">
+                      {isTh ? item.product_title_th : item.product_title_en}
+                    </p>
+                    <p className="mt-0.5 text-[#595959]">
+                      {isTh ? item.variant_label_th : item.variant_label_en} •{" "}
+                      <span className="font-mono-archival">{item.sku}</span> × {item.quantity}
+                    </p>
+                    <p className="mt-1 font-mono-archival text-[10px] uppercase text-[#595959]">
+                      {item.fulfilment_type === "ready_to_ship"
+                        ? dict.availability.readyToShip
+                        : eta
+                          ? `${dict.availability.preOrder} — ${eta}`
+                          : dict.availability.preOrder}
+                    </p>
+                  </div>
+                  <p className="tabular-price text-sm font-medium shrink-0">
+                    {formatThb(item.line_total_satang)}
                   </p>
                 </div>
-                <p className="tabular-price text-sm font-medium shrink-0">
-                  {formatThb(item.line_total_satang)}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="mt-4 space-y-2 border-t border-[#E2E1DD] pt-4 text-sm">

@@ -112,7 +112,16 @@ export async function savePaymentInstructionsAdmin(
       throw new Error(validation.message);
     }
     qrStorageKey = `brand-qr/qr-${generateRandomHex(8)}.${validation.extension}`;
-    await storage.put(qrStorageKey, input.qrFile.bytes, validation.mime);
+    try {
+      await storage.put(qrStorageKey, input.qrFile.bytes, validation.mime);
+    } catch (err) {
+      if (err instanceof StorageUnavailableError) {
+        throw new Error(
+          "ยังไม่ได้เชื่อมต่อพื้นที่จัดเก็บไฟล์ (Cloudflare R2) จึงยังไม่สามารถอัปโหลดรูป QR ได้ในโหมดพรีวิว 0 บาท (สามารถบันทึกเลขบัญชี/PromptPay ID ได้ตามปกติ) / File storage (R2) is not configured on this 0-THB preview yet; text bank/PromptPay settings can still be saved without a QR image."
+        );
+      }
+      throw err;
+    }
   }
 
   const next: PaymentInstructionsConfig = {
@@ -250,41 +259,70 @@ export async function submitGuestPaymentSlip(
   const now = new Date().toISOString();
   const note = (input.transferredAtNote ?? "").trim().slice(0, 120);
 
-  await db.withTransaction(async (tx) => {
-    await tx.run(
-      `INSERT INTO payment_submissions (
-        id, order_id, storage_key, mime_type, file_size_bytes,
-        transferred_at_note, review_status, reviewed_by_admin_id, reviewed_at, review_note, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, 'pending', NULL, NULL, '', ?)`,
-      [submissionId, order.id, storageKey, validation.mime, validation.sizeBytes, note, now]
-    );
+  let updatedOrderOk = false;
+  try {
+    await db.withTransaction(async (tx) => {
+      // Atomically claim transition to `payment_review` ONLY if the order is still open (not cancelled/paid/refunded)
+      const orderUpdate = await tx.run(
+        `UPDATE orders
+         SET payment_status = 'payment_review', updated_at = ?
+         WHERE id = ?
+           AND fulfilment_status != 'cancelled'
+           AND payment_status IN ('awaiting_payment', 'needs_review', 'rejected', 'payment_review')`,
+        [now, order.id]
+      );
+      if (orderUpdate.changes !== 1) {
+        return;
+      }
+      updatedOrderOk = true;
 
-    // Slip submission ALWAYS transitions to `payment_review`, NEVER `paid`
-    await tx.run(
-      `UPDATE orders
-       SET payment_status = 'payment_review', updated_at = ?
-       WHERE id = ? AND payment_status IN ('awaiting_payment', 'needs_review', 'rejected', 'payment_review')`,
-      [now, order.id]
-    );
+      await tx.run(
+        `INSERT INTO payment_submissions (
+          id, order_id, storage_key, mime_type, file_size_bytes,
+          transferred_at_note, review_status, reviewed_by_admin_id, reviewed_at, review_note, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 'pending', NULL, NULL, '', ?)`,
+        [submissionId, order.id, storageKey, validation.mime, validation.sizeBytes, note, now]
+      );
 
-    await recordAuditLog(
-      {
-        actorType: "customer",
-        actorId: input.customerId ?? "guest",
-        action: "PAYMENT_SLIP_SUBMITTED",
-        entityType: "order",
-        entityId: order.id,
-        beforeJson: JSON.stringify({ payment_status: order.payment_status }),
-        afterJson: JSON.stringify({
-          payment_status: "payment_review",
-          submission_id: submissionId,
-          mime_type: validation.mime,
-          file_size_bytes: validation.sizeBytes,
-        }),
-      },
-      tx
-    );
-  });
+      await recordAuditLog(
+        {
+          actorType: "customer",
+          actorId: input.customerId ?? "guest",
+          action: "PAYMENT_SLIP_SUBMITTED",
+          entityType: "order",
+          entityId: order.id,
+          beforeJson: JSON.stringify({ payment_status: order.payment_status }),
+          afterJson: JSON.stringify({
+            payment_status: "payment_review",
+            submission_id: submissionId,
+            mime_type: validation.mime,
+            file_size_bytes: validation.sizeBytes,
+          }),
+        },
+        tx
+      );
+    });
+  } catch (err) {
+    try {
+      await storage.delete(storageKey);
+    } catch {
+      // best-effort cleanup
+    }
+    throw err;
+  }
+
+  if (!updatedOrderOk) {
+    try {
+      await storage.delete(storageKey);
+    } catch {
+      // best-effort cleanup
+    }
+    return {
+      ok: false,
+      code: "ORDER_NOT_ELIGIBLE",
+      message: "This order is no longer accepting payment slips (cancelled or already paid).",
+    };
+  }
 
   const created = (await db.get<PaymentSubmissionRow>(
     "SELECT * FROM payment_submissions WHERE id = ?",
@@ -320,11 +358,7 @@ export async function getAuthorizedPaymentSlipObject(
   if (!submission) return null;
 
   let authorized = false;
-  if (
-    input.admin &&
-    (input.admin.permissions.includes("payments:verify") ||
-      input.admin.permissions.includes("orders:read"))
-  ) {
+  if (input.admin && input.admin.permissions.includes("payments:verify")) {
     authorized = true;
   } else if (input.customerId) {
     const owned = await db.get<{ id: string }>(
@@ -381,8 +415,11 @@ export async function reviewPaymentSubmissionAdmin(
 
     const order = await tx.get<OrderRow>("SELECT * FROM orders WHERE id = ?", [sub.order_id]);
     if (!order) throw new Error("Order not found");
-    if (order.fulfilment_status === "cancelled" && input.decision === "approved") {
-      throw new Error("Cannot mark a cancelled order as Paid.");
+    if (order.payment_status === "paid" || order.payment_status === "refunded") {
+      throw new Error("Payment status is already finalized (Paid/Refunded) and cannot be changed via slip review.");
+    }
+    if (order.fulfilment_status === "cancelled") {
+      throw new Error("Cannot review payment for a cancelled order.");
     }
 
     const nextPaymentStatus: OrderRow["payment_status"] =
@@ -392,43 +429,83 @@ export async function reviewPaymentSubmissionAdmin(
           ? "needs_review"
           : "rejected";
 
+    if (nextPaymentStatus === "paid") {
+      // Atomically claim the `paid` transition FIRST (prevents concurrent double-consumption on D1)
+      const claimPaid = await tx.run(
+        `UPDATE orders
+         SET payment_status = 'paid',
+             reservation_expires_at = NULL,
+             updated_at = ?
+         WHERE id = ?
+           AND payment_status NOT IN ('paid', 'refunded')
+           AND fulfilment_status != 'cancelled'`,
+        [now, order.id]
+      );
+      if (claimPaid.changes !== 1) {
+        throw new Error("Order payment was already finalized or cancelled concurrently.");
+      }
+
+      const items = await tx.all<OrderItemRow>(
+        "SELECT * FROM order_items WHERE order_id = ?",
+        [order.id]
+      );
+      const consumed: Array<{ variantId: string; qty: number }> = [];
+      try {
+        for (const item of items) {
+          if (item.fulfilment_type === "ready_to_ship") {
+            const consume = await tx.run(
+              `UPDATE product_variants
+               SET ready_stock_qty = ready_stock_qty - ?,
+                   reserved_qty = reserved_qty - ?,
+                   updated_at = ?
+               WHERE id = ? AND ready_stock_qty >= ? AND reserved_qty >= ?`,
+              [item.quantity, item.quantity, now, item.variant_id, item.quantity, item.quantity]
+            );
+            if (consume.changes !== 1) {
+              throw new Error(`Stock reservation state mismatch for SKU ${item.sku}`);
+            }
+            consumed.push({ variantId: item.variant_id, qty: item.quantity });
+          }
+        }
+      } catch (err) {
+        // Explicit compensation rollback for D1 (no interactive SQL ROLLBACK)
+        for (const c of consumed) {
+          await tx.run(
+            `UPDATE product_variants
+             SET ready_stock_qty = ready_stock_qty + ?,
+                 reserved_qty = reserved_qty + ?,
+                 updated_at = ?
+             WHERE id = ?`,
+            [c.qty, c.qty, now, c.variantId]
+          );
+        }
+        await tx.run(
+          `UPDATE orders
+           SET payment_status = ?, reservation_expires_at = ?, updated_at = ?
+           WHERE id = ?`,
+          [order.payment_status, order.reservation_expires_at, now, order.id]
+        );
+        throw err;
+      }
+    } else {
+      const claimOther = await tx.run(
+        `UPDATE orders
+         SET payment_status = ?, updated_at = ?
+         WHERE id = ?
+           AND payment_status NOT IN ('paid', 'refunded')
+           AND fulfilment_status != 'cancelled'`,
+        [nextPaymentStatus, now, order.id]
+      );
+      if (claimOther.changes !== 1) {
+        throw new Error("Order payment was already finalized or cancelled concurrently.");
+      }
+    }
+
     await tx.run(
       `UPDATE payment_submissions
        SET review_status = ?, reviewed_by_admin_id = ?, reviewed_at = ?, review_note = ?
        WHERE id = ?`,
       [input.decision, adminId, now, input.reviewNote, sub.id]
-    );
-
-    // On first transition into `paid`, consume reserved ready-to-ship stock permanently
-    if (nextPaymentStatus === "paid" && order.payment_status !== "paid") {
-      const items = await tx.all<OrderItemRow>(
-        "SELECT * FROM order_items WHERE order_id = ?",
-        [order.id]
-      );
-      for (const item of items) {
-        if (item.fulfilment_type === "ready_to_ship") {
-          const consume = await tx.run(
-            `UPDATE product_variants
-             SET ready_stock_qty = ready_stock_qty - ?,
-                 reserved_qty = reserved_qty - ?,
-                 updated_at = ?
-             WHERE id = ? AND ready_stock_qty >= ? AND reserved_qty >= ?`,
-            [item.quantity, item.quantity, now, item.variant_id, item.quantity, item.quantity]
-          );
-          if (consume.changes !== 1) {
-            throw new Error(`Stock reservation state mismatch for SKU ${item.sku}`);
-          }
-        }
-      }
-    }
-
-    await tx.run(
-      `UPDATE orders
-       SET payment_status = ?,
-           reservation_expires_at = CASE WHEN ? = 'paid' THEN NULL ELSE reservation_expires_at END,
-           updated_at = ?
-       WHERE id = ?`,
-      [nextPaymentStatus, nextPaymentStatus, now, order.id]
     );
 
     const actionCode =
@@ -473,36 +550,60 @@ export async function updateOrderFulfilmentAdmin(
     if (!order) throw new Error("Order not found");
     if (order.fulfilment_status === newStatus) return;
 
-    // If manually cancelling an unpaid order, release reserved stock / pre-order allocation cleanly
+    // Strict fulfilment state machine (prevents un-cancelling or shipping unpaid orders)
+    if (order.fulfilment_status === "cancelled") {
+      throw new Error("Cancelled orders cannot be reopened.");
+    }
+    if (order.fulfilment_status === "completed") {
+      throw new Error("Completed orders cannot change fulfilment status.");
+    }
     if (
-      newStatus === "cancelled" &&
-      order.fulfilment_status !== "cancelled" &&
+      newStatus !== "cancelled" &&
+      newStatus !== "unfulfilled" &&
       order.payment_status !== "paid"
     ) {
-      const items = await tx.all<OrderItemRow>(
-        "SELECT * FROM order_items WHERE order_id = ?",
-        [order.id]
-      );
-      for (const item of items) {
-        if (item.fulfilment_type === "ready_to_ship") {
-          await tx.run(
-            "UPDATE product_variants SET reserved_qty = MAX(0, reserved_qty - ?), updated_at = ? WHERE id = ?",
-            [item.quantity, now, item.variant_id]
-          );
-        } else if (item.fulfilment_type === "pre_order") {
-          await tx.run(
-            "UPDATE product_variants SET preorder_ordered_qty = MAX(0, preorder_ordered_qty - ?), updated_at = ? WHERE id = ?",
-            [item.quantity, now, item.variant_id]
-          );
-        }
-      }
+      throw new Error("Order must be verified as Paid before processing or shipping.");
     }
 
-    await tx.run("UPDATE orders SET fulfilment_status = ?, updated_at = ? WHERE id = ?", [
-      newStatus,
-      now,
-      orderId,
-    ]);
+    if (newStatus === "cancelled") {
+      // Atomically claim cancellation matching BOTH current fulfilment and payment status
+      // to prevent concurrent Mark Paid + Cancel from double-decrementing reserved_qty on D1
+      const claimCancel = await tx.run(
+        `UPDATE orders
+         SET fulfilment_status = 'cancelled', updated_at = ?
+         WHERE id = ? AND fulfilment_status = ? AND payment_status = ?`,
+        [now, orderId, order.fulfilment_status, order.payment_status]
+      );
+      if (claimCancel.changes !== 1) {
+        throw new Error("Order status changed concurrently. Please refresh and try again.");
+      }
+
+      // If cancelling an unpaid order, release reserved stock / pre-order allocation cleanly
+      if (order.payment_status !== "paid") {
+        const items = await tx.all<OrderItemRow>(
+          "SELECT * FROM order_items WHERE order_id = ?",
+          [order.id]
+        );
+        for (const item of items) {
+          if (item.fulfilment_type === "ready_to_ship") {
+            await tx.run(
+              "UPDATE product_variants SET reserved_qty = MAX(0, reserved_qty - ?), updated_at = ? WHERE id = ?",
+              [item.quantity, now, item.variant_id]
+            );
+          } else if (item.fulfilment_type === "pre_order") {
+            await tx.run(
+              "UPDATE product_variants SET preorder_ordered_qty = MAX(0, preorder_ordered_qty - ?), updated_at = ? WHERE id = ?",
+              [item.quantity, now, item.variant_id]
+            );
+          }
+        }
+      }
+    } else {
+      await tx.run(
+        "UPDATE orders SET fulfilment_status = ?, updated_at = ? WHERE id = ? AND fulfilment_status = ?",
+        [newStatus, now, orderId, order.fulfilment_status]
+      );
+    }
 
     await recordAuditLog(
       {
@@ -537,6 +638,12 @@ export async function addOrderShipmentAdmin(
   await db.withTransaction(async (tx) => {
     const order = await tx.get<OrderRow>("SELECT * FROM orders WHERE id = ?", [input.orderId]);
     if (!order) throw new Error("Order not found");
+    if (order.fulfilment_status === "cancelled") {
+      throw new Error("Cannot record shipment for a cancelled order.");
+    }
+    if (order.payment_status !== "paid") {
+      throw new Error("Order must be verified as Paid before recording shipment tracking.");
+    }
 
     await tx.run(
       `INSERT INTO shipments (id, order_id, carrier_name, tracking_number, shipped_at, notes, created_by_admin_id, created_at)
@@ -554,10 +661,10 @@ export async function addOrderShipmentAdmin(
     );
 
     if (input.markAsShipped && order.fulfilment_status !== "completed") {
-      await tx.run("UPDATE orders SET fulfilment_status = 'shipped', updated_at = ? WHERE id = ?", [
-        now,
-        input.orderId,
-      ]);
+      await tx.run(
+        "UPDATE orders SET fulfilment_status = 'shipped', updated_at = ? WHERE id = ? AND fulfilment_status != 'cancelled'",
+        [now, input.orderId]
+      );
     }
 
     await recordAuditLog(
@@ -605,6 +712,7 @@ export async function getOrderFullDetailForAdmin(
   dbArg?: DbAdapter
 ): Promise<AdminOrderFullDetail | null> {
   const db = dbArg ?? (await getDb());
+  await releaseExpiredReservations(db);
   const order = await db.get<OrderRow>("SELECT * FROM orders WHERE id = ?", [orderId]);
   if (!order) return null;
 

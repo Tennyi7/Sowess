@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
@@ -20,7 +21,7 @@ import {
   updateCustomerAddress,
   updateCustomerProfile,
 } from "@/lib/db/customers";
-import { consumeRateLimit } from "@/lib/security/rate-limit";
+import { clearRateLimitKey, consumeRateLimit } from "@/lib/security/rate-limit";
 import {
   customerAddressSchema,
   customerChangePasswordSchema,
@@ -49,6 +50,19 @@ function getSafeNextPath(rawNext: FormDataEntryValue | null, locale: Locale): st
   return `/${locale}/account`;
 }
 
+async function getCustomerActionClientIp(): Promise<string> {
+  try {
+    const h = await headers();
+    return (
+      h.get("cf-connecting-ip") ||
+      h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      "local"
+    );
+  } catch {
+    return "local";
+  }
+}
+
 export async function customerRegisterAction(
   locale: Locale,
   _prev: CustomerActionState,
@@ -67,8 +81,9 @@ export async function customerRegisterAction(
     return { error: parsed.error.issues[0]?.message ?? "Invalid registration details." };
   }
 
+  const ip = await getCustomerActionClientIp();
   const rate = consumeRateLimit(
-    `cust-register:${parsed.data.email.toLowerCase()}`,
+    `cust-register:${ip}:${parsed.data.email.toLowerCase()}`,
     8,
     15 * 60 * 1000
   );
@@ -108,8 +123,16 @@ export async function customerLoginAction(
     return { error: parsed.error.issues[0]?.message ?? "Invalid email or password." };
   }
 
-  const emailKey = parsed.data.email.toLowerCase();
-  const rate = consumeRateLimit(`cust-login:${emailKey}`, 8, 15 * 60 * 1000);
+  const ip = await getCustomerActionClientIp();
+  const ipRate = consumeRateLimit(`cust-login-ip:${ip}`, 25, 15 * 60 * 1000);
+  if (!ipRate.allowed) {
+    return {
+      error: `Too many sign-in attempts. Please retry in ${ipRate.retryAfterSec} seconds.`,
+    };
+  }
+
+  const loginRateKey = `cust-login:${ip}:${parsed.data.email.toLowerCase()}`;
+  const rate = consumeRateLimit(loginRateKey, 8, 15 * 60 * 1000);
   if (!rate.allowed) {
     return {
       error: `Too many sign-in attempts. Please retry in ${rate.retryAfterSec} seconds.`,
@@ -121,6 +144,7 @@ export async function customerLoginAction(
     return { error: "Invalid email or password." };
   }
 
+  clearRateLimitKey(loginRateKey);
   await setCustomerSessionCookie(auth.sessionToken);
   revalidatePath(`/${locale}`, "layout");
   redirect(getSafeNextPath(formData.get("next"), locale));
@@ -260,7 +284,12 @@ export async function setDefaultCustomerAddressAction(
   locale: Locale,
   formData: FormData
 ): Promise<void> {
-  const customer = await requireCustomerSession();
+  let customer;
+  try {
+    customer = await requireCustomerSession();
+  } catch {
+    redirect(`/${locale}/account/login`);
+  }
   const addressId = String(formData.get("address_id") ?? "");
   if (!addressId) return;
   await setDefaultCustomerAddress(customer.id, addressId);
@@ -272,7 +301,12 @@ export async function deleteCustomerAddressAction(
   locale: Locale,
   formData: FormData
 ): Promise<void> {
-  const customer = await requireCustomerSession();
+  let customer;
+  try {
+    customer = await requireCustomerSession();
+  } catch {
+    redirect(`/${locale}/account/login`);
+  }
   const addressId = String(formData.get("address_id") ?? "");
   if (!addressId) return;
   await deleteCustomerAddress(customer.id, addressId);
@@ -342,11 +376,8 @@ export async function resetCustomerPasswordAction(
     return { error: parsed.error.issues[0]?.message ?? "Invalid password reset submission." };
   }
 
-  const rate = consumeRateLimit(
-    `cust-reset:${parsed.data.token.slice(0, 12)}`,
-    6,
-    15 * 60 * 1000
-  );
+  const ip = await getCustomerActionClientIp();
+  const rate = consumeRateLimit(`cust-reset:${ip}`, 6, 15 * 60 * 1000);
   if (!rate.allowed) {
     return {
       error: `Too many attempts. Please retry in ${rate.retryAfterSec} seconds.`,
@@ -379,6 +410,13 @@ export async function deleteCustomerAccountAction(
     customer = await requireCustomerSession();
   } catch {
     return { error: "Please sign in again to continue." };
+  }
+
+  const delRate = consumeRateLimit(`cust-del:${customer.id}`, 6, 15 * 60 * 1000);
+  if (!delRate.allowed) {
+    return {
+      error: `Too many attempts. Please retry in ${delRate.retryAfterSec} seconds.`,
+    };
   }
 
   const parsed = customerDeleteAccountSchema.safeParse({
