@@ -278,6 +278,15 @@ export async function getCurrentAdmin(): Promise<AdminPrincipal | null> {
   return getAdminFromSessionToken(token);
 }
 
+export async function getCurrentAdminSessionToken(): Promise<string | undefined> {
+  try {
+    const cookieStore = await cookies();
+    return cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function requireAdminPermission(
   permission: string,
   sessionTokenOverride?: string | null,
@@ -522,4 +531,100 @@ export async function updateAdminUserRole(
     },
     db
   );
+}
+
+/**
+ * Lets an authenticated admin change their own password after verifying their current password.
+ * Revokes all OTHER active sessions for that admin and records an audit event.
+ */
+export async function changeOwnAdminPassword(
+  adminId: string,
+  currentPassword: string,
+  newPassword: string,
+  keepSessionToken?: string,
+  dbArg?: DbAdapter
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const db = dbArg ?? (await getDb());
+  const row = await db.get<{ password_hash: string; is_active: number }>(
+    "SELECT password_hash, is_active FROM admin_users WHERE id = ?",
+    [adminId]
+  );
+  if (!row || row.is_active !== 1) {
+    return { ok: false, message: "Admin account not found or inactive." };
+  }
+
+  const valid = await verifyPassword(currentPassword, row.password_hash);
+  if (!valid) {
+    return { ok: false, message: "Current password is incorrect." };
+  }
+
+  const newHash = await hashPassword(newPassword);
+  const now = new Date().toISOString();
+  const keepHash = keepSessionToken ? await sha256Hex(keepSessionToken) : null;
+
+  await db.withTransaction(async (tx) => {
+    await tx.run(
+      "UPDATE admin_users SET password_hash = ?, updated_at = ? WHERE id = ?",
+      [newHash, now, adminId]
+    );
+    if (keepHash) {
+      await tx.run(
+        "DELETE FROM admin_sessions WHERE admin_user_id = ? AND token_hash != ?",
+        [adminId, keepHash]
+      );
+    } else {
+      await tx.run("DELETE FROM admin_sessions WHERE admin_user_id = ?", [adminId]);
+    }
+    await recordAuditLog(
+      {
+        actorType: "admin",
+        actorId: adminId,
+        action: "ADMIN_PASSWORD_CHANGED",
+        entityType: "admin_user",
+        entityId: adminId,
+      },
+      tx
+    );
+  });
+
+  return { ok: true };
+}
+
+/**
+ * Lets an Owner Admin (`admins:manage`) set a new strong password for a staff admin account,
+ * immediately revoking all of that target admin's active sessions.
+ */
+export async function resetStaffAdminPassword(
+  actorOwnerId: string,
+  targetAdminId: string,
+  newPassword: string,
+  dbArg?: DbAdapter
+): Promise<void> {
+  const db = dbArg ?? (await getDb());
+  const target = await db.get<{ id: string }>(
+    "SELECT id FROM admin_users WHERE id = ?",
+    [targetAdminId]
+  );
+  if (!target) throw new Error("Admin user not found.");
+
+  const newHash = await hashPassword(newPassword);
+  const now = new Date().toISOString();
+
+  await db.withTransaction(async (tx) => {
+    await tx.run(
+      "UPDATE admin_users SET password_hash = ?, updated_at = ? WHERE id = ?",
+      [newHash, now, targetAdminId]
+    );
+    await tx.run("DELETE FROM admin_sessions WHERE admin_user_id = ?", [targetAdminId]);
+    await recordAuditLog(
+      {
+        actorType: "admin",
+        actorId: actorOwnerId,
+        action: "ADMIN_PASSWORD_RESET_BY_OWNER",
+        entityType: "admin_user",
+        entityId: targetAdminId,
+      },
+      tx
+    );
+  });
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { AdminProductForm } from "@/components/AdminProductForm";
+import { getAdminLocale, tAdmin } from "@/lib/admin-i18n";
 import { getCurrentAdmin, hasAnyAdminUser } from "@/lib/auth/admin-auth";
 
 export const dynamic = "force-dynamic";
@@ -12,11 +13,17 @@ export default async function AdminNewProductPage() {
   if (!exists) redirect("/admin/setup");
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin/login");
+  const locale = await getAdminLocale();
+
   if (!admin.permissions.includes("products:write")) {
     return (
       <AdminShell>
         <div className="border border-[#8F2D2D] bg-[#F9F2F2] p-6 text-sm text-[#8F2D2D]">
-          403 Forbidden — Missing <code>products:write</code> permission.
+          {tAdmin(
+            locale,
+            "403 ไม่มีสิทธิ์เข้าถึง — ต้องมีสิทธิ์ products:write",
+            "403 Forbidden — Missing products:write permission."
+          )}
         </div>
       </AdminShell>
     );
@@ -27,16 +34,16 @@ export default async function AdminNewProductPage() {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <h1 className="font-display text-2xl font-semibold uppercase tracking-[0.02em]">
-            New Product
+            {tAdmin(locale, "เพิ่มสินค้าใหม่", "New Product")}
           </h1>
           <Link
             href="/admin/products"
             className="font-mono-archival text-[11px] tracking-[0.1em] uppercase underline underline-offset-4"
           >
-            &larr; Back to Products
+            &larr; {tAdmin(locale, "กลับไปหน้ารายการสินค้า", "Back to Products")}
           </Link>
         </div>
-        <AdminProductForm />
+        <AdminProductForm locale={locale} />
       </div>
     </AdminShell>
   );

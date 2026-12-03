@@ -1,15 +1,22 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
+import { ADMIN_LOCALE_COOKIE, normalizeAdminLocale } from "@/lib/admin-i18n";
 import {
   authenticateAdmin,
+  changeOwnAdminPassword,
   checkLoginRateLimit,
   clearLoginRateLimit,
   createInitialOwnerAdmin,
   createStaffAdminUser,
+  getCurrentAdmin,
+  getCurrentAdminSessionToken,
   recordFailedLoginAttempt,
   requireAdminPermission,
+  resetStaffAdminPassword,
   revokeCurrentAdminSession,
   setAdminSessionCookie,
   setAdminUserActiveStatus,
@@ -604,6 +611,101 @@ export interface ResetLinkActionState {
   resetPath?: string;
   expiresAt?: string;
   customerEmail?: string;
+}
+
+export async function setAdminLocaleAction(formData: FormData): Promise<void> {
+  const nextLocale = normalizeAdminLocale(String(formData.get("locale") ?? "th"));
+  const store = await cookies();
+  store.set(ADMIN_LOCALE_COOKIE, nextLocale, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 365 * 24 * 3600,
+  });
+  revalidatePath("/admin", "layout");
+}
+
+const adminStrongPasswordSchema = z
+  .string()
+  .min(12, "Password must be at least 12 characters / รหัสผ่านต้องยาวอย่างน้อย 12 ตัวอักษร")
+  .max(128)
+  .regex(/[A-Z]/, "Must include an uppercase letter / ต้องมีตัวพิมพ์ใหญ่")
+  .regex(/[a-z]/, "Must include a lowercase letter / ต้องมีตัวพิมพ์เล็ก")
+  .regex(/[0-9]/, "Must include a number / ต้องมีตัวเลข");
+
+export async function changeOwnAdminPasswordAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const admin = await getCurrentAdmin();
+  if (!admin) {
+    return { error: "Unauthorized — Please sign in again." };
+  }
+
+  const currentPassword = String(formData.get("current_password") ?? "");
+  const newPassword = String(formData.get("new_password") ?? "");
+  const confirmPassword = String(formData.get("confirm_password") ?? "");
+
+  if (!currentPassword) {
+    return { error: "Current password is required / กรุณากรอกรหัสผ่านปัจจุบัน" };
+  }
+  const pwCheck = adminStrongPasswordSchema.safeParse(newPassword);
+  if (!pwCheck.success) {
+    return { error: pwCheck.error.issues[0]?.message ?? "Weak password." };
+  }
+  if (newPassword !== confirmPassword) {
+    return { error: "New passwords do not match / รหัสผ่านใหม่ไม่ตรงกัน" };
+  }
+
+  const currentToken = await getCurrentAdminSessionToken();
+  const res = await changeOwnAdminPassword(
+    admin.id,
+    currentPassword,
+    newPassword,
+    currentToken
+  );
+  if (!res.ok) {
+    return { error: res.message };
+  }
+  return {
+    success:
+      "Password updated and other sessions signed out / เปลี่ยนรหัสผ่านและออกจากระบบเครื่องอื่นเรียบร้อยแล้ว",
+  };
+}
+
+export async function resetStaffAdminPasswordAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  let owner;
+  try {
+    owner = await requireAdminPermission("admins:manage");
+  } catch {
+    return { error: "Forbidden — Owner permission required." };
+  }
+
+  const targetAdminId = String(formData.get("target_admin_id") ?? "").trim();
+  const newPassword = String(formData.get("new_password") ?? "");
+  if (!targetAdminId) {
+    return { error: "Missing target admin ID." };
+  }
+  const pwCheck = adminStrongPasswordSchema.safeParse(newPassword);
+  if (!pwCheck.success) {
+    return { error: pwCheck.error.issues[0]?.message ?? "Weak password." };
+  }
+
+  try {
+    await resetStaffAdminPassword(owner.id, targetAdminId, newPassword);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to reset password." };
+  }
+
+  revalidatePath("/admin/users");
+  return {
+    success:
+      "Password reset and target sessions revoked / รีเซ็ตรหัสผ่านและยกเลิกเซสชันเดิมเรียบร้อยแล้ว",
+  };
 }
 
 export async function issueCustomerResetLinkAction(

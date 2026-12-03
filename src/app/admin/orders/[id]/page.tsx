@@ -6,6 +6,7 @@ import {
   AdminFulfilmentForms,
   AdminPaymentReviewBox,
 } from "@/components/AdminOrderReviewControls";
+import { getAdminLocale, tAdmin } from "@/lib/admin-i18n";
 import { getCurrentAdmin, hasAnyAdminUser } from "@/lib/auth/admin-auth";
 import { getOrderFullDetailForAdmin } from "@/lib/db/payments";
 import { formatThb } from "@/lib/money";
@@ -21,11 +22,17 @@ export default async function AdminOrderDetailPage({
   if (!exists) redirect("/admin/setup");
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin/login");
+  const locale = await getAdminLocale();
+
   if (!admin.permissions.includes("orders:read")) {
     return (
       <AdminShell>
         <div className="border border-[#8F2D2D] bg-[#F9F2F2] p-6 text-sm text-[#8F2D2D]">
-          403 Forbidden — Missing <code>orders:read</code> permission.
+          {tAdmin(
+            locale,
+            "403 ไม่มีสิทธิ์เข้าถึง — ต้องมีสิทธิ์ orders:read",
+            "403 Forbidden — Missing orders:read permission."
+          )}
         </div>
       </AdminShell>
     );
@@ -47,17 +54,19 @@ export default async function AdminOrderDetailPage({
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E1DD] pb-4">
           <div>
             <p className="font-mono-archival text-[10px] tracking-[0.14em] uppercase text-[#595959]">
-              ORDER REVIEW &amp; FULFILMENT
+              {tAdmin(locale, "ตรวจสอบคำสั่งซื้อและการจัดส่ง", "ORDER REVIEW & FULFILMENT")}
             </p>
             <h1 className="mt-1 font-display text-2xl font-semibold uppercase tracking-[0.02em]">
               {order.order_ref}
             </h1>
             <div className="mt-2 flex flex-wrap gap-2 font-mono-archival text-[10px] uppercase">
               <span className="border border-[#111111] bg-white px-2 py-0.5">
-                Payment: {order.payment_status}
+                {tAdmin(locale, "ชำระเงิน: ", "Payment: ")}
+                {order.payment_status}
               </span>
               <span className="border border-[#111111] bg-white px-2 py-0.5">
-                Fulfilment: {order.fulfilment_status}
+                {tAdmin(locale, "จัดส่ง: ", "Fulfilment: ")}
+                {order.fulfilment_status}
               </span>
               <span
                 className={`px-2 py-0.5 ${
@@ -66,11 +75,13 @@ export default async function AdminOrderDetailPage({
                     : "border border-[#E2E1DD] bg-[#F7F6F3] text-[#595959]"
                 }`}
               >
-                {order.customer_id ? "MEMBER ORDER" : "GUEST ORDER"}
+                {order.customer_id
+                  ? tAdmin(locale, "ออเดอร์สมาชิก", "MEMBER ORDER")
+                  : tAdmin(locale, "ออเดอร์ GUEST", "GUEST ORDER")}
               </span>
               {order.is_mixed_cart === 1 && (
                 <span className="bg-[#141414] px-2 py-0.5 text-white">
-                  MIXED CART (SHIP TOGETHER)
+                  {tAdmin(locale, "ตะกร้าผสม (ส่งพร้อมกัน)", "MIXED CART (SHIP TOGETHER)")}
                 </span>
               )}
             </div>
@@ -79,7 +90,7 @@ export default async function AdminOrderDetailPage({
             href="/admin/orders"
             className="font-mono-archival text-[11px] tracking-[0.1em] uppercase underline underline-offset-4"
           >
-            &larr; Back to Orders
+            &larr; {tAdmin(locale, "กลับไปรายการคำสั่งซื้อ", "Back to Orders")}
           </Link>
         </div>
 
@@ -87,10 +98,9 @@ export default async function AdminOrderDetailPage({
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           {/* LEFT (7 cols) */}
           <div className="lg:col-span-7 space-y-6">
-            {/* Customer & Address */}
             <div className="border border-[#E2E1DD] bg-white p-5 space-y-2 text-xs">
-              <h2 className="font-mono-archival text-[11px] font-semibold uppercase tracking-[0.1em] border-b border-[#E2E1DD] pb-2">
-                Customer &amp; Shipping Address
+              <h2 className="font-mono-archival text-[11px] font-semibold uppercase tracking-[0.08em] border-b border-[#E2E1DD] pb-2">
+                {tAdmin(locale, "ข้อมูลลูกค้าและที่อยู่จัดส่ง", "Customer & Shipping Address")}
               </h2>
               <p className="text-sm font-medium text-[#111111]">{order.customer_name}</p>
               <p className="text-[#595959]">
@@ -100,22 +110,34 @@ export default async function AdminOrderDetailPage({
                 {order.shipping_address_line}, {order.subdistrict}, {order.district},{" "}
                 {order.province} {order.postal_code}
               </p>
-              {order.delivery_note && <p className="text-[#595959]">Delivery: {order.delivery_note}</p>}
-              {order.order_note && <p className="text-[#595959]">Note: {order.order_note}</p>}
+              {order.delivery_note && (
+                <p className="text-[#595959]">
+                  {tAdmin(locale, "หมายเหตุจัดส่ง: ", "Delivery: ")}
+                  {order.delivery_note}
+                </p>
+              )}
+              {order.order_note && (
+                <p className="text-[#595959]">
+                  {tAdmin(locale, "หมายเหตุออเดอร์: ", "Note: ")}
+                  {order.order_note}
+                </p>
+              )}
             </div>
 
-            {/* Immutable Items Snapshot */}
             <div className="border border-[#E2E1DD] bg-white p-5">
-              <h2 className="font-mono-archival text-[11px] font-semibold uppercase tracking-[0.1em] border-b border-[#E2E1DD] pb-2">
-                Order Items (Snapshot)
+              <h2 className="font-mono-archival text-[11px] font-semibold uppercase tracking-[0.08em] border-b border-[#E2E1DD] pb-2">
+                {tAdmin(locale, "รายการสินค้า (บันทึก Snapshot)", "Order Items (Snapshot)")}
               </h2>
               <div className="divide-y divide-[#F2F1ED]">
                 {items.map((item) => (
                   <div key={item.id} className="flex justify-between gap-4 py-3 text-xs">
                     <div>
-                      <p className="font-medium">{item.product_title_en}</p>
+                      <p className="font-medium">
+                        {locale === "th" ? item.product_title_th : item.product_title_en}
+                      </p>
                       <p className="text-[#595959]">
-                        {item.sku} • {item.variant_label_en} × {item.quantity} ({item.fulfilment_type})
+                        {item.sku} • {locale === "th" ? item.variant_label_th : item.variant_label_en} ×{" "}
+                        {item.quantity} ({item.fulfilment_type})
                       </p>
                     </div>
                     <p className="tabular-price font-medium">{formatThb(item.line_total_satang)}</p>
@@ -124,28 +146,26 @@ export default async function AdminOrderDetailPage({
               </div>
               <div className="mt-3 space-y-1 border-t border-[#E2E1DD] pt-3 text-xs">
                 <div className="flex justify-between text-[#595959]">
-                  <span>Subtotal</span>
+                  <span>{tAdmin(locale, "ยอดรวมสินค้า", "Subtotal")}</span>
                   <span className="tabular-price">{formatThb(order.subtotal_satang)}</span>
                 </div>
                 <div className="flex justify-between text-[#595959]">
-                  <span>Shipping</span>
+                  <span>{tAdmin(locale, "ค่าจัดส่ง", "Shipping")}</span>
                   <span className="tabular-price">{formatThb(order.shipping_satang)}</span>
                 </div>
                 <div className="flex justify-between font-semibold text-sm pt-1">
-                  <span>Grand Total</span>
+                  <span>{tAdmin(locale, "ยอดรวมสุทธิ", "Grand Total")}</span>
                   <span className="tabular-price">{formatThb(order.grand_total_satang)}</span>
                 </div>
               </div>
             </div>
 
-            {/* Fulfilment & Tracking Forms */}
-            {canUpdateFulfilment && <AdminFulfilmentForms order={order} />}
+            {canUpdateFulfilment && <AdminFulfilmentForms order={order} locale={locale} />}
 
-            {/* Recorded Shipments */}
             {shipments.length > 0 && (
               <div className="border border-[#E2E1DD] bg-white p-5 space-y-2 text-xs">
-                <h3 className="font-mono-archival text-[11px] font-semibold uppercase tracking-[0.1em]">
-                  Recorded Shipments ({shipments.length})
+                <h3 className="font-mono-archival text-[11px] font-semibold uppercase tracking-[0.08em]">
+                  {tAdmin(locale, "ประวัติการจัดส่ง", "Recorded Shipments")} ({shipments.length})
                 </h3>
                 {shipments.map((s) => (
                   <div key={s.id} className="border-t border-[#F2F1ED] pt-2">
@@ -160,13 +180,14 @@ export default async function AdminOrderDetailPage({
               </div>
             )}
 
-            {/* Audit Timeline */}
             <div className="border border-[#E2E1DD] bg-white p-5 space-y-2 text-xs">
-              <h3 className="font-mono-archival text-[11px] font-semibold uppercase tracking-[0.1em]">
-                Audit Timeline (Read-Only)
+              <h3 className="font-mono-archival text-[11px] font-semibold uppercase tracking-[0.08em]">
+                {tAdmin(locale, "ประวัติการดำเนินการ (Audit Timeline)", "Audit Timeline (Read-Only)")}
               </h3>
               {auditLogs.length === 0 ? (
-                <p className="text-[#595959]">No audit events recorded.</p>
+                <p className="text-[#595959]">
+                  {tAdmin(locale, "ยังไม่มีประวัติการดำเนินการ", "No audit events recorded.")}
+                </p>
               ) : (
                 <ul className="divide-y divide-[#F2F1ED]">
                   {auditLogs.map((log) => (
@@ -183,13 +204,16 @@ export default async function AdminOrderDetailPage({
 
           {/* RIGHT (5 cols): Private Payment Evidence Review */}
           <div className="lg:col-span-5 space-y-4">
-            <h2 className="font-mono-archival text-xs font-semibold uppercase tracking-[0.12em]">
-              Private Payment Evidence ({submissions.length})
+            <h2 className="font-mono-archival text-xs font-semibold uppercase tracking-[0.1em]">
+              {tAdmin(locale, "หลักฐานการชำระเงินส่วนตัว", "Private Payment Evidence")} ({submissions.length})
             </h2>
             {submissions.length === 0 ? (
               <div className="border border-[#E2E1DD] bg-white p-6 text-xs text-[#595959]">
-                No payment slip uploaded by the customer yet. Payment status cannot be marked Paid
-                without verifying actual bank transfer receipt.
+                {tAdmin(
+                  locale,
+                  "ลูกค้ายังไม่ได้อัปโหลดสลิปโอนเงิน ห้ามเปลี่ยนสถานะเป็นชำระเงินแล้ว (Paid) โดยไม่ตรวจสอบยอดเงินเข้าบัญชีธนาคารจริง",
+                  "No payment slip uploaded by the customer yet. Payment status cannot be marked Paid without verifying actual bank transfer receipt."
+                )}
               </div>
             ) : (
               submissions.map((sub) => (
@@ -198,6 +222,7 @@ export default async function AdminOrderDetailPage({
                   submission={sub}
                   orderPaymentStatus={order.payment_status}
                   canVerifyPayments={canVerifyPayments}
+                  locale={locale}
                 />
               ))
             )}

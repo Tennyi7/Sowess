@@ -3,7 +3,15 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { applyMigrationsAndBaseRoles, createMemoryDbForTest } from "@/lib/db/adapter";
 import { seedSyntheticCatalogue } from "@/lib/db/seed-data";
-import { createInitialOwnerAdmin } from "@/lib/auth/admin-auth";
+import {
+  authenticateAdmin,
+  changeOwnAdminPassword,
+  createInitialOwnerAdmin,
+  createStaffAdminUser,
+  getAdminFromSessionToken,
+  resetStaffAdminPassword,
+} from "@/lib/auth/admin-auth";
+import { normalizeAdminLocale } from "@/lib/admin-i18n";
 import { updateVariantStockAndPriceAdmin } from "@/lib/db/catalogue";
 import { createGuestOrderAtomic, listAdminOrders } from "@/lib/db/orders";
 import { submitGuestPaymentSlip } from "@/lib/db/payments";
@@ -248,5 +256,65 @@ describe("Pre-Deployment Hardening — RBAC Page Guards, Graceful Workers Storag
     expect(prodCnt?.c).toBe(6);
     expect(varCnt?.c).toBeGreaterThanOrEqual(10);
     expect(fkErrors.length).toBe(0);
+  });
+
+  it("defaults admin UI locale to Thai and supports Admin password change + Owner staff password reset with session revocation", async () => {
+    expect(normalizeAdminLocale(undefined)).toBe("th");
+    expect(normalizeAdminLocale(null)).toBe("th");
+    expect(normalizeAdminLocale("th")).toBe("th");
+    expect(normalizeAdminLocale("en")).toBe("en");
+
+    const db = await createMemoryDbForTest();
+    await applyMigrationsAndBaseRoles(db);
+
+    const owner = await createInitialOwnerAdmin(
+      { email: "owner@sowess.local", displayName: "Owner", password: "OwnerInitPass123!" },
+      db
+    );
+    const ownerSes1 = await authenticateAdmin("owner@sowess.local", "OwnerInitPass123!", db);
+    const ownerSes2 = await authenticateAdmin("owner@sowess.local", "OwnerInitPass123!", db);
+    expect(ownerSes1 && ownerSes2).toBeTruthy();
+
+    // Wrong current password rejected
+    const bad = await changeOwnAdminPassword(
+      owner.id,
+      "WrongOldPass123!",
+      "OwnerNewPass456!",
+      ownerSes1!.sessionToken,
+      db
+    );
+    expect(bad.ok).toBe(false);
+
+    // Valid self password change keeps current session and revokes other sessions
+    const ok = await changeOwnAdminPassword(
+      owner.id,
+      "OwnerInitPass123!",
+      "OwnerNewPass456!",
+      ownerSes1!.sessionToken,
+      db
+    );
+    expect(ok.ok).toBe(true);
+    expect(await getAdminFromSessionToken(ownerSes1!.sessionToken, db)).not.toBeNull();
+    expect(await getAdminFromSessionToken(ownerSes2!.sessionToken, db)).toBeNull();
+    expect(await authenticateAdmin("owner@sowess.local", "OwnerNewPass456!", db)).not.toBeNull();
+
+    // Owner resets staff admin password -> revokes staff sessions & logs audit event
+    const staff = await createStaffAdminUser(
+      owner.id,
+      {
+        email: "staff@sowess.local",
+        displayName: "Staff",
+        roleCode: "order_fulfilment",
+        password: "StaffInitPass123!",
+      },
+      db
+    );
+    const staffSes = await authenticateAdmin("staff@sowess.local", "StaffInitPass123!", db);
+    expect(staffSes).not.toBeNull();
+
+    await resetStaffAdminPassword(owner.id, staff.id, "StaffResetPass789!", db);
+    expect(await getAdminFromSessionToken(staffSes!.sessionToken, db)).toBeNull();
+    expect(await authenticateAdmin("staff@sowess.local", "StaffInitPass123!", db)).toBeNull();
+    expect(await authenticateAdmin("staff@sowess.local", "StaffResetPass789!", db)).not.toBeNull();
   });
 });

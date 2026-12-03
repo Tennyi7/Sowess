@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { ConfirmArchiveButton } from "@/components/ConfirmArchiveButton";
+import { getAdminLocale, tAdmin } from "@/lib/admin-i18n";
 import { getCurrentAdmin, hasAnyAdminUser } from "@/lib/auth/admin-auth";
 import { listAdminProducts } from "@/lib/db/catalogue";
 import { formatThb } from "@/lib/money";
@@ -14,11 +15,17 @@ export default async function AdminProductsPage() {
   if (!exists) redirect("/admin/setup");
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin/login");
+  const locale = await getAdminLocale();
+
   if (!admin.permissions.includes("products:write")) {
     return (
       <AdminShell>
         <div className="border border-[#8F2D2D] bg-[#F9F2F2] p-6 text-sm text-[#8F2D2D]">
-          403 Forbidden — Missing <code>products:write</code> permission.
+          {tAdmin(
+            locale,
+            "403 ไม่มีสิทธิ์เข้าถึง — ต้องมีสิทธิ์ products:write",
+            "403 Forbidden — Missing products:write permission."
+          )}
         </div>
       </AdminShell>
     );
@@ -32,48 +39,56 @@ export default async function AdminProductsPage() {
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E1DD] pb-4">
           <div>
             <h1 className="font-display text-2xl font-semibold uppercase tracking-[0.02em]">
-              Products &amp; Variants
+              {tAdmin(locale, "สินค้าและตัวเลือก (Products & Variants)", "Products & Variants")}
             </h1>
             <p className="mt-1 text-xs text-[#595959]">
-              Products are soft-archived rather than hard-deleted to preserve future order history.
+              {tAdmin(
+                locale,
+                "ระบบใช้วิธีเก็บถาวร (Soft-Archive) แทนการลบจริง เพื่อรักษาประวัติคำสั่งซื้อย้อนหลัง",
+                "Products are soft-archived rather than hard-deleted to preserve order history."
+              )}
             </p>
           </div>
           <div className="flex items-center gap-2">
             {admin.permissions.includes("data:export") && (
               <a
                 href="/api/admin/export/products"
-                className="inline-flex h-10 items-center border border-[#111111] bg-white px-4 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#111111] hover:bg-[#ECEBE8]"
+                className="inline-flex h-10 items-center border border-[#111111] bg-white px-4 font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#111111] hover:bg-[#ECEBE8]"
               >
-                Export CSV
+                {tAdmin(locale, "ส่งออก CSV", "Export CSV")}
               </a>
             )}
             <Link
               href="/admin/products/new"
-              className="inline-flex h-10 items-center bg-[#0A0A0A] px-5 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#FAFAFA] hover:bg-[#222222]"
+              className="inline-flex h-10 items-center bg-[#0A0A0A] px-5 font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#FAFAFA] hover:bg-[#222222]"
             >
-              + New Product
+              {tAdmin(locale, "+ เพิ่มสินค้าใหม่", "+ New Product")}
             </Link>
           </div>
         </div>
 
         <div className="overflow-x-auto border border-[#E2E1DD] bg-white">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#E2E1DD] bg-[#F7F6F3] font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#595959]">
+            <thead className="border-b border-[#E2E1DD] bg-[#F7F6F3] font-mono-archival text-[10px] tracking-[0.08em] uppercase text-[#595959]">
               <tr>
-                <th className="p-3">Product (TH / EN)</th>
-                <th className="p-3">Status</th>
-                <th className="p-3">Availability</th>
-                <th className="p-3">Variants</th>
-                <th className="p-3">Price</th>
-                <th className="p-3 text-right">Actions</th>
+                <th className="p-3">{tAdmin(locale, "สินค้า (TH / EN)", "Product (TH / EN)")}</th>
+                <th className="p-3">{tAdmin(locale, "สถานะ", "Status")}</th>
+                <th className="p-3">{tAdmin(locale, "ความพร้อมจำหน่าย", "Availability")}</th>
+                <th className="p-3">{tAdmin(locale, "ตัวเลือก", "Variants")}</th>
+                <th className="p-3">{tAdmin(locale, "ราคาเริ่มต้น", "Price")}</th>
+                <th className="p-3 text-right">{tAdmin(locale, "จัดการ", "Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E1DD]">
               {products.map((p) => (
                 <tr key={p.id}>
                   <td className="p-3">
-                    <p className="font-medium text-[#111111]">{p.title_en}</p>
-                    <p className="text-[#595959]">{p.title_th}</p>
+                    <p className="font-medium text-[#111111]">
+                      {locale === "th" ? p.title_th : p.title_en}
+                    </p>
+                    <p className="text-[#595959]">
+                      {locale === "th" ? p.title_en : p.title_th}
+                    </p>
                     <p className="font-mono-archival text-[10px] text-[#8C8C8C]">
                       /{p.slug} {p.is_synthetic === 1 ? "• SYNTHETIC" : ""}
                     </p>
@@ -90,12 +105,16 @@ export default async function AdminProductsPage() {
                     <div className="inline-flex items-center gap-2">
                       <Link
                         href={`/admin/products/${p.id}`}
-                        className="border border-[#111111] px-3 py-1.5 font-mono-archival text-[10px] tracking-[0.1em] uppercase hover:bg-[#0A0A0A] hover:text-white"
+                        className="border border-[#111111] px-3 py-1.5 font-mono-archival text-[10px] tracking-[0.08em] uppercase hover:bg-[#0A0A0A] hover:text-white"
                       >
-                        Edit
+                        {tAdmin(locale, "แก้ไข", "Edit")}
                       </Link>
                       {p.status !== "archived" && (
-                        <ConfirmArchiveButton productId={p.id} productLabel={p.title_en} />
+                        <ConfirmArchiveButton
+                          productId={p.id}
+                          productLabel={p.title_en}
+                          locale={locale}
+                        />
                       )}
                     </div>
                   </td>

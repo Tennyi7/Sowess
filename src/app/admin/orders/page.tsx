@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
+import { getAdminLocale, tAdmin } from "@/lib/admin-i18n";
 import { getCurrentAdmin, hasAnyAdminUser } from "@/lib/auth/admin-auth";
 import { listAdminOrders } from "@/lib/db/orders";
 import { formatThb } from "@/lib/money";
@@ -13,11 +14,17 @@ export default async function AdminOrdersPage() {
   if (!exists) redirect("/admin/setup");
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin/login");
+  const locale = await getAdminLocale();
+
   if (!admin.permissions.includes("orders:read")) {
     return (
       <AdminShell>
         <div className="border border-[#8F2D2D] bg-[#F9F2F2] p-6 text-sm text-[#8F2D2D]">
-          403 Forbidden — Missing <code>orders:read</code> permission.
+          {tAdmin(
+            locale,
+            "403 ไม่มีสิทธิ์เข้าถึง — ต้องมีสิทธิ์ orders:read",
+            "403 Forbidden — Missing orders:read permission."
+          )}
         </div>
       </AdminShell>
     );
@@ -31,42 +38,45 @@ export default async function AdminOrdersPage() {
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E1DD] pb-4">
           <div>
             <h1 className="font-display text-2xl font-semibold uppercase tracking-[0.02em]">
-              Orders ({orders.length})
+              {tAdmin(locale, "รายการคำสั่งซื้อ", "Orders")} ({orders.length})
             </h1>
             <p className="mt-1 text-xs text-[#595959]">
-              Click Review to inspect private payment slips, manually verify bank transfers, update
-              fulfilment status, and record carrier tracking numbers.
+              {tAdmin(
+                locale,
+                "กดปุ่ม 'ตรวจสอบ' เพื่อดูสลิปโอนเงินส่วนตัว ยืนยันยอดชำระเงิน อัปเดตสถานะจัดส่ง และบันทึกเลขพัสดุ",
+                "Click Review to inspect private payment slips, manually verify bank transfers, update fulfilment status, and record carrier tracking numbers."
+              )}
             </p>
           </div>
           {admin.permissions.includes("data:export") && (
             <a
               href="/api/admin/export/orders"
-              className="inline-flex h-10 items-center border border-[#111111] bg-white px-4 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#111111] hover:bg-[#ECEBE8]"
+              className="inline-flex h-10 items-center border border-[#111111] bg-white px-4 font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#111111] hover:bg-[#ECEBE8]"
             >
-              Export Orders CSV
+              {tAdmin(locale, "ส่งออก CSV คำสั่งซื้อ", "Export Orders CSV")}
             </a>
           )}
         </div>
 
         <div className="overflow-x-auto border border-[#E2E1DD] bg-white">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#E2E1DD] bg-[#F7F6F3] font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#595959]">
+            <thead className="border-b border-[#E2E1DD] bg-[#F7F6F3] font-mono-archival text-[10px] tracking-[0.08em] uppercase text-[#595959]">
               <tr>
-                <th className="p-3">Order Ref</th>
-                <th className="p-3">Customer</th>
-                <th className="p-3">Items</th>
-                <th className="p-3">Grand Total</th>
-                <th className="p-3">Payment</th>
-                <th className="p-3">Fulfilment</th>
-                <th className="p-3">Created (UTC)</th>
-                <th className="p-3 text-right">Action</th>
+                <th className="p-3">{tAdmin(locale, "เลขออเดอร์", "Order Ref")}</th>
+                <th className="p-3">{tAdmin(locale, "ลูกค้า", "Customer")}</th>
+                <th className="p-3">{tAdmin(locale, "จำนวนรายการ", "Items")}</th>
+                <th className="p-3">{tAdmin(locale, "ยอดรวมสุทธิ", "Grand Total")}</th>
+                <th className="p-3">{tAdmin(locale, "การชำระเงิน", "Payment")}</th>
+                <th className="p-3">{tAdmin(locale, "การจัดส่ง", "Fulfilment")}</th>
+                <th className="p-3">{tAdmin(locale, "เวลาสั่ง (UTC)", "Created (UTC)")}</th>
+                <th className="p-3 text-right">{tAdmin(locale, "จัดการ", "Action")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E1DD]">
               {orders.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="p-8 text-center text-[#595959]">
-                    No test orders placed yet.
+                    {tAdmin(locale, "ยังไม่มีคำสั่งซื้อในระบบ", "No orders placed yet.")}
                   </td>
                 </tr>
               ) : (
@@ -90,7 +100,9 @@ export default async function AdminOrdersPage() {
                               : "border border-[#E2E1DD] bg-[#F7F6F3] text-[#595959]"
                           }`}
                         >
-                          {o.customer_id ? "MEMBER" : "GUEST"}
+                          {o.customer_id
+                            ? tAdmin(locale, "สมาชิก", "MEMBER")
+                            : tAdmin(locale, "GUEST", "GUEST")}
                         </span>
                       </div>
                       <p className="text-[#595959]">{o.customer_phone}</p>
@@ -111,9 +123,9 @@ export default async function AdminOrdersPage() {
                     <td className="p-3 text-right">
                       <Link
                         href={`/admin/orders/${o.id}`}
-                        className="border border-[#111111] px-3 py-1.5 font-mono-archival text-[10px] tracking-[0.1em] uppercase hover:bg-[#0A0A0A] hover:text-white"
+                        className="border border-[#111111] px-3 py-1.5 font-mono-archival text-[10px] tracking-[0.08em] uppercase hover:bg-[#0A0A0A] hover:text-white"
                       >
-                        Review &rarr;
+                        {tAdmin(locale, "ตรวจสอบ →", "Review →")}
                       </Link>
                     </td>
                   </tr>

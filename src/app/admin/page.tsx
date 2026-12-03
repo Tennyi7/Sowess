@@ -2,6 +2,8 @@ import React from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
+import { AdminChangeOwnPasswordForm } from "@/components/AdminUsersClient";
+import { getAdminLocale, tAdmin } from "@/lib/admin-i18n";
 import { getCurrentAdmin, hasAnyAdminUser } from "@/lib/auth/admin-auth";
 import {
   computeVariantAvailableReady,
@@ -19,6 +21,7 @@ export default async function AdminOverviewPage() {
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/admin/login");
 
+  const locale = await getAdminLocale();
   const canReadOrders = admin.permissions.includes("orders:read");
   const canWriteProducts = admin.permissions.includes("products:write");
   const canViewAuditLogs = admin.permissions.includes("admins:manage");
@@ -46,30 +49,34 @@ export default async function AdminOverviewPage() {
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E1DD] pb-4">
           <div>
             <p className="font-mono-archival text-[11px] tracking-[0.14em] uppercase text-[#595959]">
-              SOWESS BKK — ADMIN OPERATIONS
+              SOWESS BKK — {tAdmin(locale, "ระบบจัดการร้านค้า", "ADMIN OPERATIONS")}
             </p>
             <h1 className="mt-1 font-display text-2xl font-semibold uppercase tracking-[0.02em]">
-              Operational Overview
+              {tAdmin(locale, "ภาพรวมการดำเนินงาน", "Operational Overview")}
             </h1>
             <p className="mt-1 text-xs text-[#595959]">
-              Figures below are operational estimates only, not accounting records.
+              {tAdmin(
+                locale,
+                "ตัวเลขด้านล่างเป็นประมาณการเพื่อการดำเนินงานเท่านั้น ไม่ใช่เอกสารทางบัญชี",
+                "Figures below are operational estimates only, not accounting records."
+              )}
             </p>
           </div>
           <div className="flex gap-2">
             {canReadOrders && (
               <Link
                 href="/admin/orders"
-                className="inline-flex h-10 items-center border border-[#111111] bg-white px-4 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#111111] hover:bg-[#ECEBE8]"
+                className="inline-flex h-10 items-center border border-[#111111] bg-white px-4 font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#111111] hover:bg-[#ECEBE8]"
               >
-                Orders ({orders.length})
+                {tAdmin(locale, "คำสั่งซื้อ", "Orders")} ({orders.length})
               </Link>
             )}
             {canWriteProducts && (
               <Link
                 href="/admin/products/new"
-                className="inline-flex h-10 items-center bg-[#0A0A0A] px-5 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#FAFAFA] hover:bg-[#222222]"
+                className="inline-flex h-10 items-center bg-[#0A0A0A] px-5 font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#FAFAFA] hover:bg-[#222222]"
               >
-                + New Product
+                {tAdmin(locale, "+ เพิ่มสินค้าใหม่", "+ New Product")}
               </Link>
             )}
           </div>
@@ -80,14 +87,14 @@ export default async function AdminOverviewPage() {
           {canReadOrders && (
             <>
               <Link href="/admin/orders" className="border border-[#E2E1DD] bg-white p-5 hover:border-[#111111]">
-                <p className="font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#595959]">
-                  Pending Slip Reviews
+                <p className="font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#595959]">
+                  {tAdmin(locale, "สลิปรอตรวจสอบ", "Pending Slip Reviews")}
                 </p>
                 <p className="mt-2 font-display text-3xl font-semibold">{pendingPaymentReviews}</p>
               </Link>
               <div className="border border-[#E2E1DD] bg-white p-5">
-                <p className="font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#595959]">
-                  Gross Order Value (Est.)
+                <p className="font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#595959]">
+                  {tAdmin(locale, "มูลค่าคำสั่งซื้อรวม (ประมาณ)", "Gross Order Value (Est.)")}
                 </p>
                 <p className="mt-2 font-display text-2xl font-semibold tabular-price">
                   {formatThb(grossOrderSatang)}
@@ -98,14 +105,14 @@ export default async function AdminOverviewPage() {
           {canWriteProducts && (
             <>
               <div className="border border-[#E2E1DD] bg-white p-5">
-                <p className="font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#595959]">
-                  Low-Stock Ready Variants
+                <p className="font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#595959]">
+                  {tAdmin(locale, "พร้อมส่งใกล้หมด (≤ 3)", "Low-Stock Ready Variants")}
                 </p>
                 <p className="mt-2 font-display text-3xl font-semibold">{lowStockVariants}</p>
               </div>
               <div className="border border-[#E2E1DD] bg-white p-5">
-                <p className="font-mono-archival text-[10px] tracking-[0.12em] uppercase text-[#595959]">
-                  Active Pre-Order Variants
+                <p className="font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#595959]">
+                  {tAdmin(locale, "ตัวเลือกพรีออเดอร์ที่เปิดอยู่", "Active Pre-Order Variants")}
                 </p>
                 <p className="mt-2 font-display text-3xl font-semibold">{preorderVariants}</p>
               </div>
@@ -118,27 +125,29 @@ export default async function AdminOverviewPage() {
           <div className="border border-[#E2E1DD] bg-white p-6">
             <div className="flex items-center justify-between border-b border-[#E2E1DD] pb-3">
               <h2 className="font-display text-base font-semibold uppercase tracking-[0.04em]">
-                Recent Audit Logs
+                {tAdmin(locale, "บันทึกกิจกรรมล่าสุด (Audit Logs)", "Recent Audit Logs")}
               </h2>
               <Link
                 href="/admin/products"
                 className="font-mono-archival text-[11px] tracking-[0.1em] uppercase underline underline-offset-4"
               >
-                Manage Products &rarr;
+                {tAdmin(locale, "จัดการสินค้า →", "Manage Products →")}
               </Link>
             </div>
 
             {auditLogs.length === 0 ? (
-              <p className="mt-4 text-xs text-[#595959]">No audit events recorded yet.</p>
+              <p className="mt-4 text-xs text-[#595959]">
+                {tAdmin(locale, "ยังไม่มีบันทึกกิจกรรม", "No audit events recorded yet.")}
+              </p>
             ) : (
               <div className="mt-4 overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-[#E2E1DD] font-mono-archival text-[10px] uppercase text-[#595959]">
                     <tr>
-                      <th className="py-2 pr-4">Time (UTC)</th>
-                      <th className="py-2 pr-4">Action</th>
-                      <th className="py-2 pr-4">Entity</th>
-                      <th className="py-2">Actor</th>
+                      <th className="py-2 pr-4">{tAdmin(locale, "เวลา (UTC)", "Time (UTC)")}</th>
+                      <th className="py-2 pr-4">{tAdmin(locale, "การกระทำ", "Action")}</th>
+                      <th className="py-2 pr-4">{tAdmin(locale, "รายการ", "Entity")}</th>
+                      <th className="py-2">{tAdmin(locale, "ผู้ดำเนินการ", "Actor")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F2F1ED]">
@@ -160,6 +169,9 @@ export default async function AdminOverviewPage() {
             )}
           </div>
         )}
+
+        {/* Self-service password change for all authenticated admin roles */}
+        <AdminChangeOwnPasswordForm locale={locale} />
       </div>
     </AdminShell>
   );

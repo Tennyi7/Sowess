@@ -6,15 +6,23 @@ import {
   updateProductAction,
   type ActionState,
 } from "@/app/admin/actions";
+import type { AdminLocale } from "@/lib/admin-i18n";
 import type { ProductRow } from "@/lib/db/catalogue";
 
 const initialState: ActionState = {};
 
-export function AdminProductForm({ product }: { product?: ProductRow }) {
+export function AdminProductForm({
+  product,
+  locale = "th",
+}: {
+  product?: ProductRow;
+  locale?: AdminLocale;
+}) {
   const action = product
     ? updateProductAction.bind(null, product.id)
     : createProductAction;
   const [state, formAction, pending] = useActionState(action, initialState);
+  const isTh = locale === "th";
 
   return (
     <form action={formAction} className="space-y-6 border border-[#E2E1DD] bg-white p-6 sm:p-8">
@@ -31,8 +39,8 @@ export function AdminProductForm({ product }: { product?: ProductRow }) {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
-          <label className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]">
-            Slug *
+          <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            {isTh ? "Slug (ลิงก์สินค้า) *" : "Slug *"}
           </label>
           <input
             name="slug"
@@ -43,41 +51,41 @@ export function AdminProductForm({ product }: { product?: ProductRow }) {
           />
         </div>
         <div>
-          <label className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]">
-            Category *
+          <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            {isTh ? "หมวดหมู่ *" : "Category *"}
           </label>
           <select
             name="category_slug"
             defaultValue={product?.category_slug ?? "tops"}
             className="mt-1.5 h-10 w-full border border-[#E2E1DD] bg-white px-3 text-sm"
           >
-            <option value="tops">Tops</option>
-            <option value="outerwear">Outerwear</option>
-            <option value="bottoms">Bottoms</option>
-            <option value="accessories">Accessories</option>
+            <option value="tops">{isTh ? "เสื้อ (Tops)" : "Tops"}</option>
+            <option value="outerwear">{isTh ? "เสื้อคลุม (Outerwear)" : "Outerwear"}</option>
+            <option value="bottoms">{isTh ? "กางเกง (Bottoms)" : "Bottoms"}</option>
+            <option value="accessories">{isTh ? "แอ็กเซสซอรี (Accessories)" : "Accessories"}</option>
           </select>
         </div>
         <div>
-          <label className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]">
-            Status *
+          <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            {isTh ? "สถานะสินค้า *" : "Status *"}
           </label>
           <select
             name="status"
             defaultValue={product?.status ?? "draft"}
             className="mt-1.5 h-10 w-full border border-[#E2E1DD] bg-white px-3 text-sm"
           >
-            <option value="draft">Draft</option>
-            <option value="active">Active</option>
-            <option value="sold_out">Sold Out</option>
-            <option value="archived">Archived</option>
+            <option value="draft">{isTh ? "ฉบับร่าง (Draft)" : "Draft"}</option>
+            <option value="active">{isTh ? "เปิดขาย (Active)" : "Active"}</option>
+            <option value="sold_out">{isTh ? "สินค้าหมด (Sold Out)" : "Sold Out"}</option>
+            <option value="archived">{isTh ? "เก็บถาวร (Archived)" : "Archived"}</option>
           </select>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]">
-            Title (TH) *
+          <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            {isTh ? "ชื่อสินค้า (ภาษาไทย) *" : "Title (TH) *"}
           </label>
           <input
             name="title_th"
@@ -87,8 +95,8 @@ export function AdminProductForm({ product }: { product?: ProductRow }) {
           />
         </div>
         <div>
-          <label className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]">
-            Title (EN) *
+          <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            {isTh ? "ชื่อสินค้า (ภาษาอังกฤษ) *" : "Title (EN) *"}
           </label>
           <input
             name="title_en"
@@ -101,8 +109,8 @@ export function AdminProductForm({ product }: { product?: ProductRow }) {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]">
-            Description (TH) *
+          <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            {isTh ? "รายละเอียดสินค้า (ภาษาไทย) *" : "Description (TH) *"}
           </label>
           <textarea
             name="description_th"
@@ -113,8 +121,8 @@ export function AdminProductForm({ product }: { product?: ProductRow }) {
           />
         </div>
         <div>
-          <label className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]">
-            Description (EN) *
+          <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            {isTh ? "รายละเอียดสินค้า (ภาษาอังกฤษ) *" : "Description (EN) *"}
           </label>
           <textarea
             name="description_en"
@@ -128,8 +136,8 @@ export function AdminProductForm({ product }: { product?: ProductRow }) {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
-          <label className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]">
-            Collection Slug *
+          <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            {isTh ? "คอลเลกชัน (Collection Slug) *" : "Collection Slug *"}
           </label>
           <input
             name="collection_slug"
@@ -139,8 +147,8 @@ export function AdminProductForm({ product }: { product?: ProductRow }) {
           />
         </div>
         <div>
-          <label className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]">
-            Size Guide (TH)
+          <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            {isTh ? "ตารางไซส์ (ภาษาไทย)" : "Size Guide (TH)"}
           </label>
           <input
             name="size_guide_th"
@@ -149,8 +157,8 @@ export function AdminProductForm({ product }: { product?: ProductRow }) {
           />
         </div>
         <div>
-          <label className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]">
-            Size Guide (EN)
+          <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            {isTh ? "ตารางไซส์ (ภาษาอังกฤษ)" : "Size Guide (EN)"}
           </label>
           <input
             name="size_guide_en"
@@ -165,7 +173,17 @@ export function AdminProductForm({ product }: { product?: ProductRow }) {
         disabled={pending}
         className="h-11 bg-[#0A0A0A] px-6 font-mono-archival text-[11px] font-medium tracking-[0.14em] uppercase text-[#FAFAFA] hover:bg-[#222222] disabled:opacity-50"
       >
-        {pending ? "SAVING..." : product ? "SAVE PRODUCT CHANGES" : "CREATE PRODUCT"}
+        {pending
+          ? isTh
+            ? "กำลังบันทึก..."
+            : "SAVING..."
+          : product
+            ? isTh
+              ? "บันทึกการแก้ไขสินค้า"
+              : "SAVE PRODUCT CHANGES"
+            : isTh
+              ? "สร้างสินค้าใหม่"
+              : "CREATE PRODUCT"}
       </button>
     </form>
   );

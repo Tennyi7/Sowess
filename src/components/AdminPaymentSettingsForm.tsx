@@ -2,16 +2,20 @@
 
 import React, { useActionState } from "react";
 import { savePaymentSettingsAction, type ActionState } from "@/app/admin/actions";
+import type { AdminLocale } from "@/lib/admin-i18n";
 import type { PaymentInstructionsConfig } from "@/lib/db/payments";
 
 const initialState: ActionState = {};
 
 export function AdminPaymentSettingsForm({
   config,
+  locale = "th",
 }: {
   config: PaymentInstructionsConfig;
+  locale?: AdminLocale;
 }) {
   const [state, formAction, pending] = useActionState(savePaymentSettingsAction, initialState);
+  const isTh = locale === "th";
 
   return (
     <form
@@ -20,11 +24,14 @@ export function AdminPaymentSettingsForm({
     >
       <div>
         <h2 className="font-display text-base font-semibold uppercase tracking-[0.04em]">
-          Owner Bank Transfer &amp; PromptPay QR Settings
+          {isTh
+            ? "ตั้งค่าบัญชีธนาคาร & PromptPay QR ของร้าน"
+            : "Owner Bank Transfer & PromptPay QR Settings"}
         </h2>
         <p className="mt-1 text-xs leading-relaxed text-[#595959]">
-          Supply your authentic bank account details and QR image here without editing source code.
-          Keep display disabled during staging tests until you explicitly approve live payments.
+          {isTh
+            ? "กรอกข้อมูลบัญชีรับเงินและอัปโหลดภาพ PromptPay QR จริงได้ที่นี่โดยไม่ต้องแก้โค้ด แนะนำให้ปิดสวิตช์ไว้ระหว่างทดสอบ Staging จนกว่าจะพร้อมรับเงินจริง"
+            : "Supply your authentic bank account details and QR image here without editing source code. Keep display disabled during staging tests until you explicitly approve live payments."}
         </p>
       </div>
 
@@ -40,25 +47,32 @@ export function AdminPaymentSettingsForm({
       )}
 
       <label className="flex items-center gap-2.5 border border-[#111111] bg-[#F7F6F3] p-3 text-xs font-medium cursor-pointer">
-        <input type="checkbox" name="enabled" defaultChecked={config.enabled} className="h-4 w-4 accent-[#0A0A0A]" />
-        Enable Bank / QR Payment Instructions on Customer Order Page (Leave OFF until approved for real payments)
+        <input
+          type="checkbox"
+          name="enabled"
+          defaultChecked={config.enabled}
+          className="h-4 w-4 accent-[#0A0A0A]"
+        />
+        {isTh
+          ? "เปิดแสดงข้อมูลบัญชีธนาคาร / PromptPay QR บนหน้าคำสั่งซื้อของลูกค้า (ปิดไว้ก่อนจนกว่าจะพร้อมเปิดขายจริง)"
+          : "Enable Bank / QR Payment Instructions on Customer Order Page (Leave OFF until approved for real payments)"}
       </label>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className="block font-mono-archival text-[10px] uppercase text-[#595959]">
-            Bank Name
+            {isTh ? "ชื่อธนาคาร" : "Bank Name"}
           </label>
           <input
             name="bank_name"
             defaultValue={config.bankName}
-            placeholder="e.g. Kasikornbank (KBank)"
+            placeholder={isTh ? "เช่น ธนาคารกสิกรไทย (KBank)" : "e.g. Kasikornbank (KBank)"}
             className="mt-1 h-10 w-full border border-[#E2E1DD] px-3 text-xs"
           />
         </div>
         <div>
           <label className="block font-mono-archival text-[10px] uppercase text-[#595959]">
-            Account Name
+            {isTh ? "ชื่อบัญชี" : "Account Name"}
           </label>
           <input
             name="account_name"
@@ -68,7 +82,7 @@ export function AdminPaymentSettingsForm({
         </div>
         <div>
           <label className="block font-mono-archival text-[10px] uppercase text-[#595959]">
-            Account Number
+            {isTh ? "เลขที่บัญชี" : "Account Number"}
           </label>
           <input
             name="account_number"
@@ -78,7 +92,7 @@ export function AdminPaymentSettingsForm({
         </div>
         <div>
           <label className="block font-mono-archival text-[10px] uppercase text-[#595959]">
-            PromptPay ID (Optional)
+            {isTh ? "PromptPay ID (ไม่บังคับ)" : "PromptPay ID (Optional)"}
           </label>
           <input
             name="promptpay_id"
@@ -90,7 +104,9 @@ export function AdminPaymentSettingsForm({
 
       <div>
         <label className="block font-mono-archival text-[10px] uppercase text-[#595959]">
-          Owner PromptPay / Bank QR Image (JPG / PNG / WebP, max 5 MB)
+          {isTh
+            ? "ภาพ PromptPay / QR รับเงิน (JPG / PNG / WebP สูงสุด 5 MB)"
+            : "Owner PromptPay / Bank QR Image (JPG / PNG / WebP, max 5 MB)"}
         </label>
         <input
           type="file"
@@ -100,10 +116,13 @@ export function AdminPaymentSettingsForm({
         />
         {config.qrStorageKey && (
           <div className="mt-2 flex items-center justify-between text-xs text-[#595959]">
-            <span>QR image currently stored ({config.qrStorageKey.split("/").pop()})</span>
+            <span>
+              {isTh ? "ไฟล์ QR ปัจจุบัน: " : "QR image currently stored: "}
+              ({config.qrStorageKey.split("/").pop()})
+            </span>
             <label className="inline-flex items-center gap-1.5 text-[#8F2D2D]">
               <input type="checkbox" name="clear_qr" />
-              Remove QR
+              {isTh ? "ลบภาพ QR" : "Remove QR"}
             </label>
           </div>
         )}
@@ -112,7 +131,7 @@ export function AdminPaymentSettingsForm({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className="block font-mono-archival text-[10px] uppercase text-[#595959]">
-            Extra Instructions (TH)
+            {isTh ? "คำแนะนำการโอนเพิ่มเติม (ภาษาไทย)" : "Extra Instructions (TH)"}
           </label>
           <textarea
             name="instructions_th"
@@ -123,7 +142,7 @@ export function AdminPaymentSettingsForm({
         </div>
         <div>
           <label className="block font-mono-archival text-[10px] uppercase text-[#595959]">
-            Extra Instructions (EN)
+            {isTh ? "คำแนะนำการโอนเพิ่มเติม (ภาษาอังกฤษ)" : "Extra Instructions (EN)"}
           </label>
           <textarea
             name="instructions_en"
@@ -139,7 +158,13 @@ export function AdminPaymentSettingsForm({
         disabled={pending}
         className="h-10 bg-[#0A0A0A] px-6 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#FAFAFA] hover:bg-[#222222]"
       >
-        {pending ? "SAVING..." : "SAVE PAYMENT SETTINGS"}
+        {pending
+          ? isTh
+            ? "กำลังบันทึก..."
+            : "SAVING..."
+          : isTh
+            ? "บันทึกการตั้งค่าการชำระเงิน"
+            : "SAVE PAYMENT SETTINGS"}
       </button>
     </form>
   );

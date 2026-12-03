@@ -2,25 +2,43 @@
 
 import React, { useActionState } from "react";
 import { adminLoginAction, setupInitialOwnerAction, type ActionState } from "@/app/admin/actions";
+import type { AdminLocale } from "@/lib/admin-i18n";
 
 const initialState: ActionState = {};
 
-export function AdminAuthForm({ mode }: { mode: "setup" | "login" }) {
+export function AdminAuthForm({
+  mode,
+  locale = "th",
+}: {
+  mode: "setup" | "login";
+  locale?: AdminLocale;
+}) {
   const action = mode === "setup" ? setupInitialOwnerAction : adminLoginAction;
   const [state, formAction, pending] = useActionState(action, initialState);
+  const isTh = locale === "th";
 
   return (
     <div className="mx-auto max-w-md border border-[#E2E1DD] bg-white p-8">
       <p className="font-mono-archival text-[11px] tracking-[0.14em] uppercase text-[#595959]">
-        SOWESS BKK — PROTECTED ADMIN
+        SOWESS BKK — {isTh ? "ระบบหลังบ้านผู้ดูแล" : "PROTECTED ADMIN"}
       </p>
       <h1 className="mt-2 font-display text-2xl font-semibold uppercase tracking-[0.02em] text-[#111111]">
-        {mode === "setup" ? "Initialize Owner Account" : "Admin Sign In"}
+        {mode === "setup"
+          ? isTh
+            ? "ตั้งค่าบัญชีเจ้าของร้าน (ครั้งแรก)"
+            : "Initialize Owner Account"
+          : isTh
+            ? "เข้าสู่ระบบผู้ดูแล (Admin)"
+            : "Admin Sign In"}
       </h1>
       <p className="mt-2 text-xs leading-relaxed text-[#595959]">
         {mode === "setup"
-          ? "No default credentials exist. Create the initial Owner Admin account with a strong password (12+ chars, upper, lower, number)."
-          : "Server-side authenticated admin area. All catalogue changes are recorded in audit logs."}
+          ? isTh
+            ? "ระบบไม่มีรหัสผ่านเริ่มต้น กรุณาสร้างบัญชีเจ้าของร้าน (Owner Admin) ด้วยรหัสผ่านที่แข็งแรง (ยาวอย่างน้อย 12 ตัวอักษร มีตัวพิมพ์ใหญ่ ตัวพิมพ์เล็ก และตัวเลข)"
+            : "No default credentials exist. Create the initial Owner Admin account with a strong password (12+ chars, upper, lower, number)."
+          : isTh
+            ? "พื้นที่ผู้ดูแลระบบที่ตรวจสอบสิทธิ์ฝั่งเซิร์ฟเวอร์ การแก้ไขข้อมูลสำคัญทั้งหมดถูกบันทึกใน Audit Logs"
+            : "Server-side authenticated admin area. All important changes are recorded in audit logs."}
       </p>
 
       {state.error && (
@@ -35,7 +53,7 @@ export function AdminAuthForm({ mode }: { mode: "setup" | "login" }) {
       <form action={formAction} className="mt-6 space-y-4">
         <div>
           <label className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]">
-            Email
+            {isTh ? "อีเมล" : "Email"}
           </label>
           <input
             type="email"
@@ -48,7 +66,7 @@ export function AdminAuthForm({ mode }: { mode: "setup" | "login" }) {
         {mode === "setup" && (
           <div>
             <label className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]">
-              Display Name
+              {isTh ? "ชื่อแสดงผล" : "Display Name"}
             </label>
             <input
               type="text"
@@ -62,7 +80,7 @@ export function AdminAuthForm({ mode }: { mode: "setup" | "login" }) {
 
         <div>
           <label className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]">
-            Password
+            {isTh ? "รหัสผ่าน" : "Password"}
           </label>
           <input
             type="password"
@@ -78,7 +96,17 @@ export function AdminAuthForm({ mode }: { mode: "setup" | "login" }) {
           disabled={pending}
           className="w-full h-12 bg-[#0A0A0A] font-mono-archival text-[11px] font-medium tracking-[0.14em] uppercase text-[#FAFAFA] hover:bg-[#222222] disabled:opacity-50"
         >
-          {pending ? "PROCESSING..." : mode === "setup" ? "CREATE OWNER ADMIN" : "SIGN IN"}
+          {pending
+            ? isTh
+              ? "กำลังดำเนินการ..."
+              : "PROCESSING..."
+            : mode === "setup"
+              ? isTh
+                ? "สร้างบัญชีเจ้าของร้าน"
+                : "CREATE OWNER ADMIN"
+              : isTh
+                ? "เข้าสู่ระบบ"
+                : "SIGN IN"}
         </button>
       </form>
     </div>
