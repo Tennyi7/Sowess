@@ -5,6 +5,7 @@ import { StoreFooter } from "@/components/StoreFooter";
 import { CartProvider } from "@/components/CartContext";
 import { HtmlLangSync } from "@/components/HtmlLangSync";
 import { getCurrentCustomer } from "@/lib/auth/customer-auth";
+import { getStorefrontSettingsConfig } from "@/lib/db/storefront-settings";
 import { getDictionary, isLocale } from "@/lib/i18n";
 import { isStagingBannerEnabled } from "@/lib/runtime-config";
 
@@ -20,7 +21,10 @@ export default async function LocaleLayout({
     notFound();
   }
   const dict = getDictionary(locale);
-  const customer = await getCurrentCustomer();
+  const [customer, storefront] = await Promise.all([
+    getCurrentCustomer(),
+    getStorefrontSettingsConfig(),
+  ]);
   const showStagingBanner = isStagingBannerEnabled();
 
   return (
@@ -35,7 +39,7 @@ export default async function LocaleLayout({
         )}
         <StoreHeader locale={locale} customerName={customer?.fullName ?? null} />
         <main className="flex-1">{children}</main>
-        <StoreFooter locale={locale} />
+        <StoreFooter locale={locale} storefront={storefront} />
       </div>
     </CartProvider>
   );

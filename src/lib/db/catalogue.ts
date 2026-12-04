@@ -449,6 +449,111 @@ export async function archiveProductAdmin(
   );
 }
 
+/**
+ * Counts how many order_items reference each product (chunked safely for D1's 100-param limit).
+ */
+export async function getProductOrderCounts(
+  productIds: string[],
+  dbArg?: DbAdapter
+): Promise<Record<string, number>> {
+  const uniqueIds = Array.from(new Set(productIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return {};
+  const db = dbArg ?? (await getDb());
+  const rows = await queryInChunks<{ product_id: string; cnt: number }>(
+    db,
+    uniqueIds,
+    (ph) =>
+      `SELECT product_id, COUNT(*) AS cnt FROM order_items WHERE product_id IN (${ph}) GROUP BY product_id`
+  );
+  const counts: Record<string, number> = {};
+  for (const row of rows) {
+    counts[row.product_id] = Number(row.cnt ?? 0);
+  }
+  return counts;
+}
+
+/**
+ * Permanently deletes a product ONLY when it has zero order_items history and zero
+ * active stock reservations / pre-order allocations. Database ON DELETE RESTRICT
+ * foreign keys on order_items provide an additional atomic safeguard against races.
+ */
+export async function deleteProductPermanentlyAdmin(
+  adminId: string,
+  productId: string,
+  dbArg?: DbAdapter
+): Promise<{ deletedSlug: string; variantCount: number }> {
+  const db = dbArg ?? (await getDb());
+
+  return db.withTransaction(async (tx) => {
+    const before = await tx.get<ProductRow>("SELECT * FROM products WHERE id = ?", [productId]);
+    if (!before) throw new Error("Product not found");
+
+    const orderRef = await tx.get<{ cnt: number }>(
+      `SELECT COUNT(*) AS cnt FROM order_items
+       WHERE product_id = ?
+          OR variant_id IN (SELECT id FROM product_variants WHERE product_id = ?)`,
+      [productId, productId]
+    );
+    if (Number(orderRef?.cnt ?? 0) > 0) {
+      throw new Error(
+        "Cannot permanently delete a product that has order history. Archive it instead."
+      );
+    }
+
+    const activeAlloc = await tx.get<{ cnt: number }>(
+      `SELECT COUNT(*) AS cnt FROM product_variants
+       WHERE product_id = ? AND (reserved_qty > 0 OR preorder_ordered_qty > 0)`,
+      [productId]
+    );
+    if (Number(activeAlloc?.cnt ?? 0) > 0) {
+      throw new Error(
+        "Cannot permanently delete a product with reserved or pre-ordered stock."
+      );
+    }
+
+    const variantsCountRow = await tx.get<{ cnt: number }>(
+      "SELECT COUNT(*) AS cnt FROM product_variants WHERE product_id = ?",
+      [productId]
+    );
+    const variantCount = Number(variantsCountRow?.cnt ?? 0);
+
+    try {
+      await tx.run("DELETE FROM product_images WHERE product_id = ?", [productId]);
+      await tx.run("DELETE FROM product_variants WHERE product_id = ?", [productId]);
+      await tx.run("DELETE FROM products WHERE id = ?", [productId]);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/FOREIGN KEY constraint failed/i.test(msg)) {
+        throw new Error(
+          "Cannot permanently delete a product that has order history. Archive it instead."
+        );
+      }
+      throw err;
+    }
+
+    await recordAuditLog(
+      {
+        actorType: "admin",
+        actorId: adminId,
+        action: "PRODUCT_DELETED",
+        entityType: "product",
+        entityId: productId,
+        beforeJson: JSON.stringify({
+          slug: before.slug,
+          title_th: before.title_th,
+          title_en: before.title_en,
+          status: before.status,
+          variantCount,
+        }),
+        afterJson: JSON.stringify({ deleted: true }),
+      },
+      tx
+    );
+
+    return { deletedSlug: before.slug, variantCount };
+  });
+}
+
 export async function createVariantAdmin(
   adminId: string,
   productId: string,

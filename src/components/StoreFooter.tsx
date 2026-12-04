@@ -3,13 +3,59 @@ import Link from "next/link";
 import { BrandLogo } from "@/components/BrandLogo";
 import { LocaleSwitchLinks } from "@/components/LocaleSwitchLinks";
 import { BRAND_SLOGAN, getDictionary, type Locale } from "@/lib/i18n";
+import {
+  DEFAULT_STOREFRONT_SETTINGS,
+  type StorefrontSettingsConfig,
+} from "@/lib/db/storefront-settings";
 
 interface StoreFooterProps {
   locale: Locale;
+  storefront?: StorefrontSettingsConfig;
 }
 
-export function StoreFooter({ locale }: StoreFooterProps) {
+export function StoreFooter({ locale, storefront = DEFAULT_STOREFRONT_SETTINGS }: StoreFooterProps) {
   const dict = getDictionary(locale);
+  const socialItems: Array<{ code: string; label: string; href: string; external: boolean }> = [];
+  if (storefront.instagramUrl) {
+    socialItems.push({
+      code: "IG",
+      label: storefront.instagramHandle || "Instagram",
+      href: storefront.instagramUrl,
+      external: true,
+    });
+  }
+  if (storefront.lineUrl) {
+    socialItems.push({
+      code: "LINE",
+      label: storefront.lineHandle || "LINE OA",
+      href: storefront.lineUrl,
+      external: true,
+    });
+  }
+  if (storefront.tiktokUrl) {
+    socialItems.push({
+      code: "TIKTOK",
+      label: storefront.tiktokHandle || "TikTok",
+      href: storefront.tiktokUrl,
+      external: true,
+    });
+  }
+  if (storefront.facebookUrl) {
+    socialItems.push({
+      code: "FB",
+      label: storefront.facebookHandle || "Facebook",
+      href: storefront.facebookUrl,
+      external: true,
+    });
+  }
+  if (storefront.contactEmail) {
+    socialItems.push({
+      code: "MAIL",
+      label: storefront.contactEmail,
+      href: `mailto:${storefront.contactEmail}`,
+      external: false,
+    });
+  }
 
   return (
     <footer className="editorial-grain bg-[#0A0A0A] text-[#FAFAFA] border-t border-white/10">
@@ -128,21 +174,27 @@ export function StoreFooter({ locale }: StoreFooterProps) {
             <h3 className="font-mono-archival text-[11px] font-medium tracking-[0.14em] uppercase text-[#A3A3A3] mb-4">
               {dict.footer.connectHeading}
             </h3>
-            <ul className="space-y-2.5 text-sm text-[#FAFAFA]/85">
-              <li>
-                <a
-                  href="https://www.instagram.com/sowess.bkk/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 hover:text-white transition-colors"
-                >
-                  <span className="font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#A3A3A3]">
-                    IG
-                  </span>
-                  <span>@sowess.bkk</span>
-                </a>
-              </li>
-            </ul>
+            {socialItems.length === 0 ? (
+              <p className="text-xs text-[#A3A3A3]">{dict.footer.socialPlaceholder}</p>
+            ) : (
+              <ul className="space-y-2.5 text-sm text-[#FAFAFA]/85">
+                {socialItems.map((item) => (
+                  <li key={`${item.code}-${item.href}`}>
+                    <a
+                      href={item.href}
+                      target={item.external ? "_blank" : undefined}
+                      rel={item.external ? "noopener noreferrer" : undefined}
+                      className="inline-flex items-center gap-2 hover:text-white transition-colors"
+                    >
+                      <span className="font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#A3A3A3]">
+                        {item.code}
+                      </span>
+                      <span>{item.label}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
 

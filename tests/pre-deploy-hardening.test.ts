@@ -26,10 +26,17 @@ import {
   getBangkokRangeUtcBounds,
 } from "@/lib/bangkok-time";
 import {
+  deleteProductPermanentlyAdmin,
+  getAdminProductById,
+  getProductOrderCounts,
   listEnrichedAuditLogs,
   updateProductAdmin,
   updateVariantStockAndPriceAdmin,
 } from "@/lib/db/catalogue";
+import {
+  getStorefrontSettingsConfig,
+  saveStorefrontSettingsAdmin,
+} from "@/lib/db/storefront-settings";
 import {
   createGuestOrderAtomic,
   getAdminOrderKpiSummary,
@@ -748,5 +755,144 @@ describe("Pre-Deployment Hardening — RBAC Page Guards, Graceful Workers Storag
     const searchBeta = await listAdminOrdersPage({ search: "Beta" }, db);
     expect(searchBeta.totalCount).toBe(1);
     expect(searchBeta.orders[0]?.customer_name).toBe("Beta Customer");
+  });
+
+  it("allows permanently deleting products with zero orders while strictly blocking deletion of products with order history", async () => {
+    const db = await createMemoryDbForTest();
+    await applyMigrationsAndBaseRoles(db);
+    await seedSyntheticCatalogue(db);
+
+    const owner = await createInitialOwnerAdmin(
+      { email: "owner@sowess.local", displayName: "Owner", password: "OwnerStrongPass123!" },
+      db
+    );
+
+    // Place an order containing syn-prod-01
+    const ordered = await createGuestOrderAtomic(
+      {
+        idempotencyKey: "perm_delete_guard_01",
+        locale: "th",
+        items: [{ variantId: "syn-prod-01-var-0", quantity: 1 }],
+        customer_name: "Order Guard Tester",
+        customer_phone: "0812345678",
+        customer_email: "",
+        shipping_address_line: "100 Rama 9",
+        subdistrict: "Huai Khwang",
+        district: "Huai Khwang",
+        province: "Bangkok",
+        postal_code: "10310",
+        delivery_note: "",
+        order_note: "",
+      },
+      db
+    );
+    expect(ordered.ok).toBe(true);
+
+    // Order counts correctly distinguish ordered vs unordered products
+    const counts = await getProductOrderCounts(["syn-prod-01", "syn-prod-05"], db);
+    expect(counts["syn-prod-01"]).toBe(1);
+    expect(counts["syn-prod-05"] ?? 0).toBe(0);
+
+    // Product with order history MUST NOT be permanently deleted
+    await expect(deleteProductPermanentlyAdmin(owner.id, "syn-prod-01", db)).rejects.toThrow(
+      "has order history"
+    );
+    expect(await getAdminProductById("syn-prod-01", db)).not.toBeNull();
+
+    // Product with zero orders CAN be permanently deleted along with variants/images & audit log
+    const delRes = await deleteProductPermanentlyAdmin(owner.id, "syn-prod-05", db);
+    expect(delRes.deletedSlug).toBe("sample-structured-canvas-cap");
+    expect(delRes.variantCount).toBeGreaterThan(0);
+    expect(await getAdminProductById("syn-prod-05", db)).toBeNull();
+
+    const logs = await listEnrichedAuditLogs({ limit: 10 }, db);
+    const deleteLog = logs.find((l) => l.action === "PRODUCT_DELETED" && l.entity_id === "syn-prod-05");
+    expect(deleteLog).toBeDefined();
+    expect(deleteLog?.before_json).toContain("sample-structured-canvas-cap");
+  });
+
+  it("validates and saves homepage Hero Banner and social links safely while rejecting XSS URLs, Open Redirects, and SVG/spoofed images", async () => {
+    const db = await createMemoryDbForTest();
+    await applyMigrationsAndBaseRoles(db);
+
+    const owner = await createInitialOwnerAdmin(
+      { email: "owner@sowess.local", displayName: "Owner", password: "OwnerStrongPass123!" },
+      db
+    );
+
+    // Valid minimal 1x1 PNG bytes encoded as base64
+    const validPngBytes = Uint8Array.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+      0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90,
+      0x77, 0x53, 0xde,
+    ]);
+    const validPngDataUrl = `data:image/png;base64,${Buffer.from(validPngBytes).toString("base64")}`;
+
+    // Reject javascript: XSS social link
+    await expect(
+      saveStorefrontSettingsAdmin(owner.id, { instagramUrl: "javascript:alert(1)" }, db)
+    ).rejects.toThrow("must start with https://");
+
+    // Reject insecure http:// social link
+    await expect(
+      saveStorefrontSettingsAdmin(owner.id, { lineUrl: "http://line.me/test" }, db)
+    ).rejects.toThrow("must start with https://");
+
+    // Reject Open Redirect CTA path
+    await expect(
+      saveStorefrontSettingsAdmin(owner.id, { heroPrimaryCtaHref: "//evil.example.com" }, db)
+    ).rejects.toThrow("CTA link must start with a single /");
+
+    // Reject SVG XSS payload in Hero Image
+    await expect(
+      saveStorefrontSettingsAdmin(
+        owner.id,
+        { heroImageUrl: "data:image/svg+xml;base64,PHN2Zy8+" },
+        db
+      )
+    ).rejects.toThrow("Hero image must be a valid");
+
+    // Reject spoofed PNG magic bytes
+    await expect(
+      saveStorefrontSettingsAdmin(
+        owner.id,
+        { heroImageUrl: `data:image/png;base64,${Buffer.from("NOT_A_PNG").toString("base64")}` },
+        db
+      )
+    ).rejects.toThrow("Hero image must be a valid");
+
+    // Save valid Hero Banner + Social links
+    const saved = await saveStorefrontSettingsAdmin(
+      owner.id,
+      {
+        heroEyebrowTh: "DROP 02 — BANGKOK",
+        heroTitleTh: "SOWESS ARCHIVE",
+        heroSubtitleTh: "คอลเลกชันใหม่ล่าสุดจากกรุงเทพฯ",
+        heroPrimaryCtaHref: "/collections/drop-02",
+        heroSecondaryCtaHref: "/shop",
+        heroImageUrl: validPngDataUrl,
+        heroOverlayOpacity: 99, // clamped safely to 85
+        instagramHandle: "@sowess.bkk",
+        instagramUrl: "https://www.instagram.com/sowess.bkk/",
+        lineHandle: "@sowess.bkk",
+        lineUrl: "https://line.me/R/ti/p/@sowess.bkk",
+        contactEmail: "hello@sowessbkk.com",
+      },
+      db
+    );
+    expect(saved.heroOverlayOpacity).toBe(85);
+    expect(saved.heroImageUrl).toBe(validPngDataUrl);
+
+    const loaded = await getStorefrontSettingsConfig(db);
+    expect(loaded.heroTitleTh).toBe("SOWESS ARCHIVE");
+    expect(loaded.lineUrl).toBe("https://line.me/R/ti/p/@sowess.bkk");
+    expect(loaded.contactEmail).toBe("hello@sowessbkk.com");
+
+    // Audit log records metadata only (never bloats D1 with raw base64 image payload)
+    const logs = await listEnrichedAuditLogs({ limit: 5 }, db);
+    const sfLog = logs.find((l) => l.action === "STOREFRONT_SETTINGS_UPDATED");
+    expect(sfLog).toBeDefined();
+    expect(sfLog?.after_json).toContain('"hasHeroImage":true');
+    expect(sfLog?.after_json).not.toContain("data:image/png;base64");
   });
 });

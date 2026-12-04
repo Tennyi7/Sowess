@@ -39,9 +39,11 @@ import {
   archiveProductAdmin,
   createProductAdmin,
   createVariantAdmin,
+  deleteProductPermanentlyAdmin,
   updateProductAdmin,
   updateVariantStockAndPriceAdmin,
 } from "@/lib/db/catalogue";
+import { saveStorefrontSettingsAdmin } from "@/lib/db/storefront-settings";
 import { parseThbToSatang } from "@/lib/money";
 import { updateShippingFlatRateAdmin } from "@/lib/db/orders";
 import {
@@ -357,6 +359,60 @@ export async function archiveProductAction(formData: FormData): Promise<void> {
   revalidatePath("/th/shop");
   revalidatePath("/en/shop");
   revalidatePath("/admin/products");
+}
+
+export async function deleteProductPermanentlyAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const locale = await getAdminLocale();
+  let admin;
+  try {
+    admin = await requireAdminPermission("products:write");
+    if (!admin.permissions.includes("inventory:adjust")) {
+      throw new Error("Forbidden");
+    }
+  } catch {
+    return {
+      error: tAdmin(
+        locale,
+        "เฉพาะเจ้าของร้านหรือผู้จัดการร้านเท่านั้นที่ลบสินค้าถาวรได้",
+        "Only Owner or Store Manager can permanently delete products."
+      ),
+    };
+  }
+
+  const productId = String(formData.get("product_id") ?? "").trim();
+  if (!productId) {
+    return {
+      error: tAdmin(locale, "ไม่พบรหัสสินค้า", "Missing product ID."),
+    };
+  }
+
+  try {
+    await deleteProductPermanentlyAdmin(admin.id, productId);
+  } catch (err) {
+    return {
+      error: localizeAdminError(
+        locale,
+        err instanceof Error ? err.message : "Failed to delete product"
+      ),
+    };
+  }
+
+  revalidatePath("/th");
+  revalidatePath("/en");
+  revalidatePath("/th/shop");
+  revalidatePath("/en/shop");
+  revalidatePath("/admin/products");
+  revalidatePath("/admin");
+  return {
+    success: tAdmin(
+      locale,
+      "ลบสินค้าถาวรและบันทึก Audit Log เรียบร้อยแล้ว",
+      "Product permanently deleted and recorded in audit log."
+    ),
+  };
 }
 
 export async function createVariantAction(
@@ -1161,4 +1217,72 @@ export async function issueCustomerResetLinkAction(
       ),
     };
   }
+}
+
+export async function updateStorefrontSettingsAction(
+  _prev: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const locale = await getAdminLocale();
+  let admin;
+  try {
+    admin = await requireAdminPermission("settings:payment_write");
+  } catch {
+    return {
+      error: tAdmin(
+        locale,
+        "เฉพาะเจ้าของร้าน (Owner) เท่านั้นที่แก้ไขการตั้งค่าหน้าแรกและโซเชียลได้",
+        "Forbidden — Only Owner Admin can modify homepage and social settings."
+      ),
+    };
+  }
+
+  try {
+    await saveStorefrontSettingsAdmin(admin.id, {
+      heroEyebrowTh: String(formData.get("hero_eyebrow_th") ?? ""),
+      heroEyebrowEn: String(formData.get("hero_eyebrow_en") ?? ""),
+      heroTitleTh: String(formData.get("hero_title_th") ?? ""),
+      heroTitleEn: String(formData.get("hero_title_en") ?? ""),
+      heroSubtitleTh: String(formData.get("hero_subtitle_th") ?? ""),
+      heroSubtitleEn: String(formData.get("hero_subtitle_en") ?? ""),
+      heroPrimaryCtaLabelTh: String(formData.get("hero_primary_cta_label_th") ?? ""),
+      heroPrimaryCtaLabelEn: String(formData.get("hero_primary_cta_label_en") ?? ""),
+      heroPrimaryCtaHref: String(formData.get("hero_primary_cta_href") ?? ""),
+      heroSecondaryCtaLabelTh: String(formData.get("hero_secondary_cta_label_th") ?? ""),
+      heroSecondaryCtaLabelEn: String(formData.get("hero_secondary_cta_label_en") ?? ""),
+      heroSecondaryCtaHref: String(formData.get("hero_secondary_cta_href") ?? ""),
+      heroImageUrl: String(formData.get("hero_image_url") ?? ""),
+      heroOverlayOpacity: Number(formData.get("hero_overlay_opacity") ?? 55),
+      instagramHandle: String(formData.get("instagram_handle") ?? ""),
+      instagramUrl: String(formData.get("instagram_url") ?? ""),
+      lineHandle: String(formData.get("line_handle") ?? ""),
+      lineUrl: String(formData.get("line_url") ?? ""),
+      tiktokHandle: String(formData.get("tiktok_handle") ?? ""),
+      tiktokUrl: String(formData.get("tiktok_url") ?? ""),
+      facebookHandle: String(formData.get("facebook_handle") ?? ""),
+      facebookUrl: String(formData.get("facebook_url") ?? ""),
+      contactEmail: String(formData.get("contact_email") ?? ""),
+    });
+  } catch (err) {
+    return {
+      error: localizeAdminError(
+        locale,
+        err instanceof Error ? err.message : "Failed to save storefront settings"
+      ),
+    };
+  }
+
+  revalidatePath("/th");
+  revalidatePath("/en");
+  revalidatePath("/th/shop");
+  revalidatePath("/en/shop");
+  revalidatePath("/admin/settings");
+  revalidatePath("/admin");
+  return {
+    success: tAdmin(
+      locale,
+      "บันทึกการตั้งค่าหน้าแรก (Hero Banner) และลิงก์โซเชียลเรียบร้อยแล้ว",
+      "Homepage Hero Banner and social links saved and audited."
+    ),
+  };
 }

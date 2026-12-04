@@ -18,6 +18,7 @@ const ACTION_LABELS: Record<string, { th: string; en: string }> = {
   PRODUCT_CREATED: { th: "เพิ่มสินค้าใหม่", en: "Product created" },
   PRODUCT_UPDATED: { th: "แก้ไขข้อมูลสินค้า", en: "Product updated" },
   PRODUCT_ARCHIVED: { th: "เก็บถาวรสินค้า", en: "Product archived" },
+  PRODUCT_DELETED: { th: "ลบสินค้าถาวร", en: "Product permanently deleted" },
   VARIANT_CREATED: { th: "เพิ่มตัวเลือกไซส์/สี (Variant)", en: "Variant created" },
   VARIANT_UPDATED: { th: "แก้ไขตัวเลือก/สต็อก/ราคา", en: "Variant updated" },
   ORDER_CREATED: { th: "สร้างคำสั่งซื้อใหม่", en: "Order created" },
@@ -36,6 +37,7 @@ const ACTION_LABELS: Record<string, { th: string; en: string }> = {
   CUSTOMER_ACCOUNT_DELETED_PDPA: { th: "ลบบัญชีลูกค้า (PDPA)", en: "Customer account erased (PDPA)" },
   SHIPPING_SETTINGS_UPDATED: { th: "อัปเดตค่าจัดส่งร้านค้า", en: "Shipping settings updated" },
   PAYMENT_SETTINGS_UPDATED: { th: "อัปเดตข้อมูลการรับชำระเงิน", en: "Payment settings updated" },
+  STOREFRONT_SETTINGS_UPDATED: { th: "อัปเดตหน้าแรกและโซเชียล", en: "Storefront & social settings updated" },
   DATA_EXPORTED_ORDERS_CSV: { th: "ส่งออกไฟล์ CSV คำสั่งซื้อ", en: "Exported orders CSV" },
   DATA_EXPORTED_PRODUCTS_CSV: { th: "ส่งออกไฟล์ CSV สินค้า", en: "Exported products CSV" },
 };
@@ -56,8 +58,10 @@ function formatPrettyJson(raw: string | null): string | null {
   }
 }
 
-function getEntityHref(entityType: string, entityId: string): string | null {
-  if (entityType === "product") return `/admin/products/${entityId}`;
+function getEntityHref(entityType: string, entityId: string, action?: string): string | null {
+  if (entityType === "product") {
+    return action === "PRODUCT_DELETED" ? "/admin/products" : `/admin/products/${entityId}`;
+  }
   if (entityType === "order") return `/admin/orders/${entityId}`;
   if (entityType === "admin_user") return "/admin/users";
   if (entityType === "customer") return "/admin/customers";
@@ -102,7 +106,7 @@ export function AdminAuditLogTable({
             const isExpanded = expandedId === log.id;
             const actionLabel = ACTION_LABELS[log.action];
             const roleLabel = log.actor_role_code ? ROLE_LABELS[log.actor_role_code] : null;
-            const entityHref = getEntityHref(log.entity_type, log.entity_id);
+            const entityHref = getEntityHref(log.entity_type, log.entity_id, log.action);
             const beforePretty = formatPrettyJson(log.before_json);
             const afterPretty = formatPrettyJson(log.after_json);
 

@@ -3,10 +3,12 @@ import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { AdminShippingSettingsForm } from "@/components/AdminShippingSettingsForm";
 import { AdminPaymentSettingsForm } from "@/components/AdminPaymentSettingsForm";
+import { AdminStorefrontSettingsForm } from "@/components/AdminStorefrontSettingsForm";
 import { getAdminLocale, tAdmin } from "@/lib/admin-i18n";
 import { getCurrentAdmin, hasAnyAdminUser } from "@/lib/auth/admin-auth";
 import { getStoreCheckoutConfig } from "@/lib/db/orders";
 import { getPaymentInstructionsConfig } from "@/lib/db/payments";
+import { getStorefrontSettingsConfig } from "@/lib/db/storefront-settings";
 import { satangToThbString } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
@@ -32,9 +34,10 @@ export default async function AdminSettingsPage() {
     );
   }
 
-  const [config, paymentConfig] = await Promise.all([
+  const [config, paymentConfig, storefrontConfig] = await Promise.all([
     getStoreCheckoutConfig(),
     getPaymentInstructionsConfig(),
+    getStorefrontSettingsConfig(),
   ]);
 
   return (
@@ -47,11 +50,13 @@ export default async function AdminSettingsPage() {
           <p className="mt-1 text-xs text-[#595959]">
             {tAdmin(
               locale,
-              "ตั้งค่าอัตราค่าจัดส่งเหมาจ่าย และข้อมูลบัญชีธนาคาร / PromptPay QR ของร้านโดยไม่ต้องแก้ไขโค้ด",
-              "Configure flat shipping fee and owner-provided Bank Transfer / PromptPay QR instructions without editing source code."
+              "ตั้งค่าหน้าแรก (Hero Banner), ช่องทางโซเชียล, บัญชีรับชำระเงิน / PromptPay QR และค่าจัดส่งของร้านโดยไม่ต้องแก้ไขโค้ด",
+              "Configure homepage Hero Banner, social links, Bank Transfer / PromptPay QR instructions, and flat shipping fee without editing code."
             )}
           </p>
         </div>
+
+        <AdminStorefrontSettingsForm config={storefrontConfig} locale={locale} />
 
         <AdminPaymentSettingsForm config={paymentConfig} locale={locale} />
 

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { ConfirmArchiveButton } from "@/components/ConfirmArchiveButton";
+import { ConfirmDeleteProductButton } from "@/components/ConfirmDeleteProductButton";
 import {
   formatAdminAvailability,
   formatAdminProductStatus,
@@ -10,7 +11,7 @@ import {
   tAdmin,
 } from "@/lib/admin-i18n";
 import { getCurrentAdmin, hasAnyAdminUser } from "@/lib/auth/admin-auth";
-import { listAdminProducts } from "@/lib/db/catalogue";
+import { getProductOrderCounts, listAdminProducts } from "@/lib/db/catalogue";
 import { formatThb } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +38,8 @@ export default async function AdminProductsPage() {
   }
 
   const products = await listAdminProducts();
+  const orderCounts = await getProductOrderCounts(products.map((p) => p.id));
+  const canHardDelete = admin.permissions.includes("inventory:adjust");
 
   return (
     <AdminShell>
@@ -49,8 +52,8 @@ export default async function AdminProductsPage() {
             <p className="mt-1 text-xs text-[#595959]">
               {tAdmin(
                 locale,
-                "ระบบใช้วิธีเก็บถาวร (Soft-Archive) แทนการลบจริง เพื่อรักษาประวัติคำสั่งซื้อย้อนหลัง",
-                "Products are soft-archived rather than hard-deleted to preserve order history."
+                "สินค้าที่ยังไม่เคยมีประวัติออเดอร์สามารถลบถาวรได้ ส่วนสินค้าที่มีออเดอร์แล้วจะล็อกให้เก็บถาวร (Archive) เท่านั้นเพื่อรักษาประวัติบัญชี",
+                "Products with zero order history can be permanently deleted; products with orders can only be soft-archived to preserve order records."
               )}
             </p>
           </div>
@@ -109,7 +112,7 @@ export default async function AdminProductsPage() {
                     {p.minPriceSatang > 0 ? formatThb(p.minPriceSatang) : "—"}
                   </td>
                   <td className="p-3 text-right">
-                    <div className="inline-flex items-center gap-2">
+                    <div className="inline-flex flex-wrap items-center justify-end gap-2">
                       <Link
                         href={`/admin/products/${p.id}`}
                         className="border border-[#111111] px-3 py-1.5 font-mono-archival text-[10px] tracking-[0.08em] uppercase hover:bg-[#0A0A0A] hover:text-white"
@@ -123,6 +126,28 @@ export default async function AdminProductsPage() {
                           locale={locale}
                         />
                       )}
+                      {canHardDelete && (orderCounts[p.id] ?? 0) === 0 ? (
+                        <ConfirmDeleteProductButton
+                          productId={p.id}
+                          productLabel={locale === "th" ? p.title_th : p.title_en}
+                          locale={locale}
+                        />
+                      ) : (orderCounts[p.id] ?? 0) > 0 ? (
+                        <span
+                          title={tAdmin(
+                            locale,
+                            "สินค้านี้มีประวัติคำสั่งซื้อแล้ว จึงลบถาวรไม่ได้ (ใช้วิธีเก็บถาวรแทน)",
+                            "This product has order history and cannot be permanently deleted (use Archive instead)."
+                          )}
+                          className="border border-[#E2E1DD] bg-[#F7F6F3] px-2.5 py-1.5 font-mono-archival text-[10px] text-[#737373]"
+                        >
+                          {tAdmin(
+                            locale,
+                            `มีออเดอร์ (${orderCounts[p.id]})`,
+                            `Orders (${orderCounts[p.id]})`
+                          )}
+                        </span>
+                      ) : null}
                     </div>
                   </td>
                 </tr>

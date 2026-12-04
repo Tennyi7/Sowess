@@ -6,6 +6,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { ProductCard } from "@/components/ProductCard";
 import { BRAND_SLOGAN, getDictionary, isLocale } from "@/lib/i18n";
 import { listPublicProducts } from "@/lib/db/catalogue";
+import { getStorefrontSettingsConfig } from "@/lib/db/storefront-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -18,49 +19,87 @@ export default async function HomePage({
   if (!isLocale(locale)) notFound();
 
   const dict = getDictionary(locale);
-  const products = await listPublicProducts({});
+  const [products, storefront] = await Promise.all([
+    listPublicProducts({}),
+    getStorefrontSettingsConfig(),
+  ]);
   const featured = products.slice(0, 4);
+
+  const heroEyebrow =
+    (locale === "th" ? storefront.heroEyebrowTh : storefront.heroEyebrowEn) ||
+    dict.home.heroEyebrow;
+  const heroTitle =
+    (locale === "th" ? storefront.heroTitleTh : storefront.heroTitleEn) ||
+    dict.home.heroTitle;
+  const heroSubtitle =
+    (locale === "th" ? storefront.heroSubtitleTh : storefront.heroSubtitleEn) ||
+    dict.home.heroSubtitle;
+  const heroPrimaryLabel =
+    (locale === "th" ? storefront.heroPrimaryCtaLabelTh : storefront.heroPrimaryCtaLabelEn) ||
+    dict.home.exploreDrop;
+  const heroSecondaryLabel =
+    (locale === "th" ? storefront.heroSecondaryCtaLabelTh : storefront.heroSecondaryCtaLabelEn) ||
+    dict.home.shopAll;
+  const heroPrimaryHref = `/${locale}${storefront.heroPrimaryCtaHref || "/collections/drop-01"}`;
+  const heroSecondaryHref = `/${locale}${storefront.heroSecondaryCtaHref || "/shop"}`;
 
   return (
     <div>
       {/* 1. Full-Bleed Editorial Campaign Hero (Dark Anchor — Balanced Black/White) */}
       <section className="editorial-grain relative flex min-h-[76vh] sm:min-h-[82vh] items-end bg-[#0A0A0A] text-[#FAFAFA] overflow-hidden">
-        {/* Subtle architectural frame lines hinting editorial campaign photography slot */}
-        <div
-          className="pointer-events-none absolute inset-4 sm:inset-8 border border-white/10"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_70%_25%,rgba(255,255,255,0.08),transparent_55%)]"
-          aria-hidden="true"
-        />
+        {storefront.heroImageUrl ? (
+          <>
+            <img
+              src={storefront.heroImageUrl}
+              alt={heroTitle}
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+            />
+            <div
+              className="pointer-events-none absolute inset-0 bg-[#0A0A0A]"
+              style={{ opacity: storefront.heroOverlayOpacity / 100 }}
+              aria-hidden="true"
+            />
+          </>
+        ) : (
+          <>
+            {/* Subtle architectural frame lines when no campaign image is uploaded */}
+            <div
+              className="pointer-events-none absolute inset-4 sm:inset-8 border border-white/10"
+              aria-hidden="true"
+            />
+            <div
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_70%_25%,rgba(255,255,255,0.08),transparent_55%)]"
+              aria-hidden="true"
+            />
+          </>
+        )}
 
         <div className="relative z-10 mx-auto w-full max-w-[1360px] px-4 pb-14 pt-28 sm:px-8 sm:pb-20 lg:px-12">
-          <p className="font-mono-archival text-[11px] tracking-[0.2em] uppercase text-[#A3A3A3]">
-            {dict.home.heroEyebrow}
+          <p className="font-mono-archival text-[11px] tracking-[0.2em] uppercase text-[#D4D4D4]">
+            {heroEyebrow}
           </p>
           <h1 className="mt-4 font-display text-4xl sm:text-6xl lg:text-7xl font-semibold tracking-[-0.02em] uppercase leading-[1.05]">
-            {dict.home.heroTitle}
+            {heroTitle}
           </h1>
           <p className="mt-4 font-mono-archival text-xs sm:text-sm tracking-[0.12em] text-[#FAFAFA]/90">
             &ldquo;{BRAND_SLOGAN}&rdquo;
           </p>
-          <p className="mt-2 max-w-xl text-sm sm:text-base text-[#A3A3A3] leading-relaxed">
-            {dict.home.heroSubtitle}
+          <p className="mt-2 max-w-xl text-sm sm:text-base text-[#D4D4D4] leading-relaxed">
+            {heroSubtitle}
           </p>
 
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
-              href={`/${locale}/collections/drop-01`}
+              href={heroPrimaryHref}
               className="inline-flex h-12 items-center justify-center bg-white px-7 font-mono-archival text-[11px] font-medium tracking-[0.14em] uppercase text-[#0A0A0A] hover:bg-[#ECEBE8] transition-colors"
             >
-              {dict.home.exploreDrop}
+              {heroPrimaryLabel}
             </Link>
             <Link
-              href={`/${locale}/shop`}
+              href={heroSecondaryHref}
               className="inline-flex h-12 items-center justify-center border border-white/40 px-7 font-mono-archival text-[11px] font-medium tracking-[0.14em] uppercase text-[#FAFAFA] hover:border-white hover:bg-white/10 transition-colors"
             >
-              {dict.home.shopAll}
+              {heroSecondaryLabel}
             </Link>
           </div>
         </div>

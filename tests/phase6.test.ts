@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { normalizePageTitle } from "@/lib/seo";
+import { DEFAULT_STOREFRONT_SETTINGS } from "@/lib/db/storefront-settings";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 
@@ -44,12 +45,13 @@ describe("Phase 6 — Official Brand Assets, SEO & Launch Readiness", () => {
     expect(urls.some((u) => u.endsWith("/en/policies/privacy"))).toBe(true);
   });
 
-  it("links official SOWESS BKK Instagram profile in StoreFooter", () => {
+  it("links official SOWESS BKK Instagram profile in StoreFooter defaults", () => {
+    expect(DEFAULT_STOREFRONT_SETTINGS.instagramUrl).toBe("https://www.instagram.com/sowess.bkk/");
+    expect(DEFAULT_STOREFRONT_SETTINGS.instagramHandle).toBe("@sowess.bkk");
     const footerSrc = fs.readFileSync(
       path.resolve(process.cwd(), "src/components/StoreFooter.tsx"),
       "utf8"
     );
-    expect(footerSrc).toContain("https://www.instagram.com/sowess.bkk/");
-    expect(footerSrc).toContain("@sowess.bkk");
+    expect(footerSrc).toContain("DEFAULT_STOREFRONT_SETTINGS");
   });
 });

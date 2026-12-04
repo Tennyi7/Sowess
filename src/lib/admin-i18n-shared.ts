@@ -130,5 +130,16 @@ export function localizeAdminError(locale: AdminLocale, raw: string): string {
   if (/Enter 0 or a valid THB/i.test(msg))
     return "กรุณากรอก 0 หรือจำนวนเงินบาทที่ถูกต้อง (ทศนิยมไม่เกิน 2 ตำแหน่ง)";
   if (/Valid email address required/i.test(msg)) return "กรุณากรอกอีเมลให้ถูกต้อง";
+  if (/Cannot permanently delete a product that has order history/i.test(msg))
+    return "ไม่สามารถลบสินค้าที่มีประวัติคำสั่งซื้อแล้วได้ กรุณาใช้วิธี 'เก็บถาวร' แทน";
+  if (/Cannot permanently delete a product with reserved or pre-ordered stock/i.test(msg))
+    return "ไม่สามารถลบสินค้าที่มียอดจองสต็อกหรือยอดพรีออเดอร์ค้างอยู่ได้";
+  if (/Product not found/i.test(msg)) return "ไม่พบข้อมูลสินค้าดังกล่าว (อาจถูกลบไปแล้ว)";
+  if (/must start with https:\/\//i.test(msg))
+    return "ลิงก์โซเชียลต้องขึ้นต้นด้วย https:// เท่านั้นเพื่อความปลอดภัย";
+  if (/CTA link must start with a single/i.test(msg))
+    return "ลิงก์ปุ่มบนหน้าแรกต้องเป็นเส้นทางภายในเว็บที่ขึ้นต้นด้วย / เช่น /shop หรือ /collections/drop-01";
+  if (/Hero image must be a valid/i.test(msg))
+    return "รูปภาพ Hero Banner ไม่ถูกต้อง รองรับเฉพาะไฟล์ JPG, PNG หรือ WebP ขนาดไม่เกิน 450 KB";
   return msg;
 }
