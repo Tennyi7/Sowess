@@ -10,9 +10,17 @@ import {
   createStaffAdminUser,
   getAdminFromSessionToken,
   resetStaffAdminPassword,
+  timingSafeEqualString,
   updateAdminUserDisplayName,
 } from "@/lib/auth/admin-auth";
-import { normalizeAdminLocale } from "@/lib/admin-i18n";
+import {
+  formatAdminAvailability,
+  formatAdminFulfilmentStatus,
+  formatAdminPaymentStatus,
+  formatAdminProductStatus,
+  localizeAdminError,
+  normalizeAdminLocale,
+} from "@/lib/admin-i18n";
 import {
   formatBangkokDateTime,
   getBangkokRangeUtcBounds,
@@ -24,7 +32,9 @@ import {
 } from "@/lib/db/catalogue";
 import {
   createGuestOrderAtomic,
+  getAdminOrderKpiSummary,
   listAdminOrders,
+  listAdminOrdersPage,
   releaseExpiredReservations,
 } from "@/lib/db/orders";
 import {
@@ -654,5 +664,89 @@ describe("Pre-Deployment Hardening — RBAC Page Guards, Graceful Workers Storag
       accepted_policies: true,
     });
     expect(phoneOk.success).toBe(true);
+  });
+
+  it("supports constant-time secret compare, Thai Admin status/error localization, SQL KPI aggregation, and paginated order search", async () => {
+    // 1. Constant-time secret equality
+    expect(await timingSafeEqualString("sowess-secret-123", "sowess-secret-123")).toBe(true);
+    expect(await timingSafeEqualString("sowess-secret-123", "sowess-secret-124")).toBe(false);
+    expect(await timingSafeEqualString("short", "longer-secret")).toBe(false);
+
+    // 2. Thai/EN Admin status badges & localized errors
+    expect(formatAdminPaymentStatus("th", "payment_review")).toBe("รอตรวจสลิป");
+    expect(formatAdminFulfilmentStatus("th", "unfulfilled")).toBe("ยังไม่จัดส่ง");
+    expect(formatAdminProductStatus("th", "active")).toContain("เปิดขาย");
+    expect(formatAdminAvailability("th", "ready_to_ship")).toBe("พร้อมส่ง");
+    expect(
+      localizeAdminError("th", "Order must be verified as Paid before processing or shipping.")
+    ).toContain("Paid");
+
+    // 3. SQL KPI summary & paginated/filtered order listing
+    const db = await createMemoryDbForTest();
+    await applyMigrationsAndBaseRoles(db);
+    await seedSyntheticCatalogue(db);
+
+    const o1 = await createGuestOrderAtomic(
+      {
+        idempotencyKey: "kpi_page_order_01",
+        locale: "th",
+        items: [{ variantId: "syn-prod-01-var-0", quantity: 1 }],
+        customer_name: "Alpha Customer",
+        customer_phone: "0811111111",
+        customer_email: "",
+        shipping_address_line: "1 Sukhumvit",
+        subdistrict: "A",
+        district: "B",
+        province: "Bangkok",
+        postal_code: "10110",
+        delivery_note: "",
+        order_note: "",
+      },
+      db
+    );
+    const o2 = await createGuestOrderAtomic(
+      {
+        idempotencyKey: "kpi_page_order_02",
+        locale: "en",
+        items: [{ variantId: "syn-prod-01-var-1", quantity: 1 }],
+        customer_name: "Beta Customer",
+        customer_phone: "0822222222",
+        customer_email: "",
+        shipping_address_line: "2 Silom",
+        subdistrict: "A",
+        district: "B",
+        province: "Bangkok",
+        postal_code: "10500",
+        delivery_note: "",
+        order_note: "",
+      },
+      db
+    );
+    expect(o1.ok && o2.ok).toBe(true);
+    if (!o1.ok || !o2.ok) return;
+
+    const kpiAll = await getAdminOrderKpiSummary({}, db);
+    expect(kpiAll.allOrdersCount).toBe(2);
+    expect(kpiAll.periodOrdersCount).toBe(2);
+    expect(kpiAll.grossOrderSatang).toBe(
+      o1.order.grand_total_satang + o2.order.grand_total_satang
+    );
+
+    const kpiPast = await getAdminOrderKpiSummary(
+      { startUtcIso: "2020-01-01T00:00:00.000Z", endUtcIso: "2020-01-02T00:00:00.000Z" },
+      db
+    );
+    expect(kpiPast.allOrdersCount).toBe(2);
+    expect(kpiPast.periodOrdersCount).toBe(0);
+    expect(kpiPast.grossOrderSatang).toBe(0);
+
+    const page1 = await listAdminOrdersPage({ page: 1, pageSize: 1 }, db);
+    expect(page1.totalCount).toBe(2);
+    expect(page1.totalPages).toBe(2);
+    expect(page1.orders.length).toBe(1);
+
+    const searchBeta = await listAdminOrdersPage({ search: "Beta" }, db);
+    expect(searchBeta.totalCount).toBe(1);
+    expect(searchBeta.orders[0]?.customer_name).toBe("Beta Customer");
   });
 });

@@ -60,10 +60,14 @@ export function AdminPaymentSettingsForm({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block font-mono-archival text-[10px] uppercase text-[#595959]">
+          <label
+            htmlFor="pay-bank-name"
+            className="block font-mono-archival text-[10px] uppercase text-[#595959]"
+          >
             {isTh ? "ชื่อธนาคาร" : "Bank Name"}
           </label>
           <input
+            id="pay-bank-name"
             name="bank_name"
             defaultValue={config.bankName}
             placeholder={isTh ? "เช่น ธนาคารกสิกรไทย (KBank)" : "e.g. Kasikornbank (KBank)"}
@@ -71,30 +75,42 @@ export function AdminPaymentSettingsForm({
           />
         </div>
         <div>
-          <label className="block font-mono-archival text-[10px] uppercase text-[#595959]">
+          <label
+            htmlFor="pay-account-name"
+            className="block font-mono-archival text-[10px] uppercase text-[#595959]"
+          >
             {isTh ? "ชื่อบัญชี" : "Account Name"}
           </label>
           <input
+            id="pay-account-name"
             name="account_name"
             defaultValue={config.accountName}
             className="mt-1 h-10 w-full border border-[#E2E1DD] px-3 text-xs"
           />
         </div>
         <div>
-          <label className="block font-mono-archival text-[10px] uppercase text-[#595959]">
+          <label
+            htmlFor="pay-account-number"
+            className="block font-mono-archival text-[10px] uppercase text-[#595959]"
+          >
             {isTh ? "เลขที่บัญชี" : "Account Number"}
           </label>
           <input
+            id="pay-account-number"
             name="account_number"
             defaultValue={config.accountNumber}
             className="mt-1 h-10 w-full border border-[#E2E1DD] px-3 font-mono-archival text-xs"
           />
         </div>
         <div>
-          <label className="block font-mono-archival text-[10px] uppercase text-[#595959]">
+          <label
+            htmlFor="pay-promptpay-id"
+            className="block font-mono-archival text-[10px] uppercase text-[#595959]"
+          >
             {isTh ? "PromptPay ID (ไม่บังคับ)" : "PromptPay ID (Optional)"}
           </label>
           <input
+            id="pay-promptpay-id"
             name="promptpay_id"
             defaultValue={config.promptPayId}
             className="mt-1 h-10 w-full border border-[#E2E1DD] px-3 font-mono-archival text-xs"
@@ -103,12 +119,16 @@ export function AdminPaymentSettingsForm({
       </div>
 
       <div>
-        <label className="block font-mono-archival text-[10px] uppercase text-[#595959]">
+        <label
+          htmlFor="pay-qr-image"
+          className="block font-mono-archival text-[10px] uppercase text-[#595959]"
+        >
           {isTh
             ? "ภาพ PromptPay / QR รับเงิน (JPG / PNG / WebP สูงสุด 5 MB)"
             : "Owner PromptPay / Bank QR Image (JPG / PNG / WebP, max 5 MB)"}
         </label>
         <input
+          id="pay-qr-image"
           type="file"
           name="qr_image"
           accept="image/jpeg,image/png,image/webp"
@@ -130,10 +150,14 @@ export function AdminPaymentSettingsForm({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block font-mono-archival text-[10px] uppercase text-[#595959]">
+          <label
+            htmlFor="pay-instructions-th"
+            className="block font-mono-archival text-[10px] uppercase text-[#595959]"
+          >
             {isTh ? "คำแนะนำการโอนเพิ่มเติม (ภาษาไทย)" : "Extra Instructions (TH)"}
           </label>
           <textarea
+            id="pay-instructions-th"
             name="instructions_th"
             rows={3}
             defaultValue={config.instructionsTh}
@@ -141,10 +165,14 @@ export function AdminPaymentSettingsForm({
           />
         </div>
         <div>
-          <label className="block font-mono-archival text-[10px] uppercase text-[#595959]">
+          <label
+            htmlFor="pay-instructions-en"
+            className="block font-mono-archival text-[10px] uppercase text-[#595959]"
+          >
             {isTh ? "คำแนะนำการโอนเพิ่มเติม (ภาษาอังกฤษ)" : "Extra Instructions (EN)"}
           </label>
           <textarea
+            id="pay-instructions-en"
             name="instructions_en"
             rows={3}
             defaultValue={config.instructionsEn}

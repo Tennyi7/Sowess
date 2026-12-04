@@ -47,10 +47,14 @@ export function AdminShippingSettingsForm({
       )}
 
       <div>
-        <label className="block font-mono-archival text-[11px] uppercase text-[#595959]">
+        <label
+          htmlFor="shipping-flat-rate-thb"
+          className="block font-mono-archival text-[11px] uppercase text-[#595959]"
+        >
           {isTh ? "ค่าจัดส่งเหมาจ่าย (บาท เช่น 0, 50 หรือ 60.00)" : "Flat Rate (THB, e.g. 0 or 50 or 60.00)"}
         </label>
         <input
+          id="shipping-flat-rate-thb"
           name="shipping_flat_rate_thb"
           required
           defaultValue={currentThb}

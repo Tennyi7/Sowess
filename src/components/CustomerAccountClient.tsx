@@ -155,6 +155,7 @@ export function CustomerAccountClient({
 }) {
   const dict = getDictionary(locale);
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
+  const [confirmDeleteAddressId, setConfirmDeleteAddressId] = useState<string | null>(null);
   const [editAddressNotice, setEditAddressNotice] = useState<string | null>(null);
 
   const handleCancelEdit = useCallback(() => {
@@ -202,8 +203,11 @@ export function CustomerAccountClient({
         )}
         <form action={profileAction} className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <label className="block text-xs text-[#595959]">{dict.account.email}</label>
+            <label htmlFor="acct-email" className="block text-xs text-[#595959]">
+              {dict.account.email}
+            </label>
             <input
+              id="acct-email"
               type="email"
               value={profile.email}
               disabled
@@ -211,8 +215,11 @@ export function CustomerAccountClient({
             />
           </div>
           <div>
-            <label className="block text-xs text-[#595959]">{dict.account.fullName}</label>
+            <label htmlFor="acct-fullname" className="block text-xs text-[#595959]">
+              {dict.account.fullName}
+            </label>
             <input
+              id="acct-fullname"
               name="full_name"
               required
               defaultValue={profile.full_name}
@@ -220,8 +227,11 @@ export function CustomerAccountClient({
             />
           </div>
           <div>
-            <label className="block text-xs text-[#595959]">{dict.account.phoneOptional}</label>
+            <label htmlFor="acct-phone" className="block text-xs text-[#595959]">
+              {dict.account.phoneOptional}
+            </label>
             <input
+              id="acct-phone"
               name="phone"
               type="tel"
               defaultValue={profile.phone}
@@ -313,15 +323,34 @@ export function CustomerAccountClient({
                           </button>
                         </form>
                       )}
-                      <form action={deleteCustomerAddressAction.bind(null, locale)}>
-                        <input type="hidden" name="address_id" value={addr.id} />
+                      {confirmDeleteAddressId === addr.id ? (
+                        <div className="inline-flex items-center gap-2">
+                          <form action={deleteCustomerAddressAction.bind(null, locale)}>
+                            <input type="hidden" name="address_id" value={addr.id} />
+                            <button
+                              type="submit"
+                              className="font-mono-archival text-[10px] tracking-[0.1em] uppercase bg-[#8F2D2D] px-2 py-0.5 text-white hover:bg-[#702020]"
+                            >
+                              {locale === "th" ? "ยืนยันลบ" : "Confirm Delete"}
+                            </button>
+                          </form>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteAddressId(null)}
+                            className="font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#595959] hover:text-[#111111]"
+                          >
+                            {dict.account.cancelBtn}
+                          </button>
+                        </div>
+                      ) : (
                         <button
-                          type="submit"
+                          type="button"
+                          onClick={() => setConfirmDeleteAddressId(addr.id)}
                           className="font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#8F2D2D] hover:underline underline-offset-4"
                         >
                           {dict.account.deleteBtn}
                         </button>
-                      </form>
+                      )}
                     </div>
                   </>
                 )}
@@ -347,8 +376,11 @@ export function CustomerAccountClient({
           )}
           <form action={addrAction} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-xs text-[#595959]">{dict.account.addressLabel}</label>
+              <label htmlFor="add-addr-label" className="block text-xs text-[#595959]">
+                {dict.account.addressLabel}
+              </label>
               <input
+                id="add-addr-label"
                 name="label"
                 required
                 defaultValue={locale === "th" ? "บ้าน" : "Home"}
@@ -356,8 +388,11 @@ export function CustomerAccountClient({
               />
             </div>
             <div>
-              <label className="block text-xs text-[#595959]">{dict.account.recipientName}</label>
+              <label htmlFor="add-addr-recipient" className="block text-xs text-[#595959]">
+                {dict.account.recipientName}
+              </label>
               <input
+                id="add-addr-recipient"
                 name="recipient_name"
                 required
                 defaultValue={profile.full_name}
@@ -365,8 +400,11 @@ export function CustomerAccountClient({
               />
             </div>
             <div>
-              <label className="block text-xs text-[#595959]">{dict.checkout.phone}</label>
+              <label htmlFor="add-addr-phone" className="block text-xs text-[#595959]">
+                {dict.checkout.phone}
+              </label>
               <input
+                id="add-addr-phone"
                 name="phone"
                 type="tel"
                 required
@@ -376,8 +414,11 @@ export function CustomerAccountClient({
               />
             </div>
             <div>
-              <label className="block text-xs text-[#595959]">{dict.checkout.postalCode}</label>
+              <label htmlFor="add-addr-postal" className="block text-xs text-[#595959]">
+                {dict.checkout.postalCode}
+              </label>
               <input
+                id="add-addr-postal"
                 name="postal_code"
                 required
                 maxLength={5}
@@ -387,32 +428,44 @@ export function CustomerAccountClient({
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs text-[#595959]">{dict.checkout.addressLine}</label>
+              <label htmlFor="add-addr-line" className="block text-xs text-[#595959]">
+                {dict.checkout.addressLine}
+              </label>
               <input
+                id="add-addr-line"
                 name="address_line"
                 required
                 className="mt-1 h-10 w-full border border-[#E2E1DD] bg-white px-3 text-xs focus:border-[#111111] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs text-[#595959]">{dict.checkout.subdistrict}</label>
+              <label htmlFor="add-addr-subdistrict" className="block text-xs text-[#595959]">
+                {dict.checkout.subdistrict}
+              </label>
               <input
+                id="add-addr-subdistrict"
                 name="subdistrict"
                 required
                 className="mt-1 h-10 w-full border border-[#E2E1DD] bg-white px-3 text-xs focus:border-[#111111] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs text-[#595959]">{dict.checkout.district}</label>
+              <label htmlFor="add-addr-district" className="block text-xs text-[#595959]">
+                {dict.checkout.district}
+              </label>
               <input
+                id="add-addr-district"
                 name="district"
                 required
                 className="mt-1 h-10 w-full border border-[#E2E1DD] bg-white px-3 text-xs focus:border-[#111111] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs text-[#595959]">{dict.checkout.province}</label>
+              <label htmlFor="add-addr-province" className="block text-xs text-[#595959]">
+                {dict.checkout.province}
+              </label>
               <input
+                id="add-addr-province"
                 name="province"
                 required
                 className="mt-1 h-10 w-full border border-[#E2E1DD] bg-white px-3 text-xs focus:border-[#111111] focus:outline-none"
@@ -459,8 +512,11 @@ export function CustomerAccountClient({
         )}
         <form action={pwAction} className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
-            <label className="block text-xs text-[#595959]">{dict.account.currentPassword}</label>
+            <label htmlFor="acct-cur-pw" className="block text-xs text-[#595959]">
+              {dict.account.currentPassword}
+            </label>
             <input
+              id="acct-cur-pw"
               name="current_password"
               type="password"
               required
@@ -469,8 +525,11 @@ export function CustomerAccountClient({
             />
           </div>
           <div>
-            <label className="block text-xs text-[#595959]">{dict.account.newPassword}</label>
+            <label htmlFor="acct-new-pw" className="block text-xs text-[#595959]">
+              {dict.account.newPassword}
+            </label>
             <input
+              id="acct-new-pw"
               name="new_password"
               type="password"
               required
@@ -480,8 +539,11 @@ export function CustomerAccountClient({
             />
           </div>
           <div>
-            <label className="block text-xs text-[#595959]">{dict.account.confirmPassword}</label>
+            <label htmlFor="acct-confirm-pw" className="block text-xs text-[#595959]">
+              {dict.account.confirmPassword}
+            </label>
             <input
+              id="acct-confirm-pw"
               name="confirm_password"
               type="password"
               required
@@ -518,8 +580,11 @@ export function CustomerAccountClient({
         )}
         <form action={delAction} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 items-end">
           <div>
-            <label className="block text-xs text-[#595959]">{dict.account.currentPassword}</label>
+            <label htmlFor="acct-del-pw" className="block text-xs text-[#595959]">
+              {dict.account.currentPassword}
+            </label>
             <input
+              id="acct-del-pw"
               name="current_password"
               type="password"
               required
@@ -527,8 +592,11 @@ export function CustomerAccountClient({
             />
           </div>
           <div>
-            <label className="block text-xs text-[#595959]">{dict.account.deleteAccountPhrase}</label>
+            <label htmlFor="acct-del-phrase" className="block text-xs text-[#595959]">
+              {dict.account.deleteAccountPhrase}
+            </label>
             <input
+              id="acct-del-phrase"
               name="confirm_phrase"
               type="text"
               required

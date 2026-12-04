@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Menu, Search, ShoppingBag, User, X } from "lucide-react";
@@ -21,6 +21,18 @@ export function StoreHeader({ locale, customerName = null }: StoreHeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    if (!mobileOpen && !searchOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setMobileOpen(false);
+        setSearchOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen, searchOpen]);
 
   const navLinks = [
     { href: `/${locale}/shop`, label: dict.nav.shop },
@@ -161,7 +173,12 @@ export function StoreHeader({ locale, customerName = null }: StoreHeaderProps) {
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative flex h-full w-[82%] max-w-xs flex-col justify-between bg-white p-6">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={dict.nav.menu}
+            className="relative flex h-full w-[82%] max-w-xs flex-col justify-between bg-white p-6"
+          >
             <div>
               <div className="flex items-center justify-between border-b border-[#E2E1DD] pb-4">
                 <BrandLogo surface="light" size="header" />

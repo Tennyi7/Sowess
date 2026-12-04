@@ -13,16 +13,36 @@ function getClientIp(request: Request): string {
   );
 }
 
+function localizeCheckoutValidation(isTh: boolean, raw: string): string {
+  if (!isTh) return raw;
+  if (/Cart cannot be empty/i.test(raw)) return "ตะกร้าสินค้าว่างเปล่า กรุณาเลือกสินค้าก่อนสั่งซื้อ";
+  if (/Full name is required/i.test(raw)) return "กรุณากรอกชื่อ-นามสกุลผู้รับ (อย่างน้อย 2 ตัวอักษร)";
+  if (/Valid phone number|Invalid phone/i.test(raw))
+    return "กรุณากรอกเบอร์โทรศัพท์ที่ถูกต้อง (8–24 หลัก)";
+  if (/Invalid email/i.test(raw)) return "รูปแบบอีเมลไม่ถูกต้อง";
+  if (/Shipping address is required/i.test(raw)) return "กรุณากรอกที่อยู่สำหรับจัดส่ง";
+  if (/Subdistrict is required/i.test(raw)) return "กรุณากรอกแขวง / ตำบล";
+  if (/District is required/i.test(raw)) return "กรุณากรอกเขต / อำเภอ";
+  if (/Province is required/i.test(raw)) return "กรุณากรอกจังหวัด";
+  if (/postal code must be 5 digits/i.test(raw)) return "รหัสไปรษณีย์ต้องเป็นตัวเลข 5 หลัก";
+  if (/accept the store, pre-order, and privacy/i.test(raw))
+    return "กรุณาติ๊กยอมรับนโยบายร้านค้า พรีออเดอร์ และความเป็นส่วนตัวก่อนยืนยันคำสั่งซื้อ";
+  return "ข้อมูลฟอร์มสั่งซื้อไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง";
+}
+
 export async function POST(request: Request) {
   if (!isAllowedSameOrigin(request)) {
-    return NextResponse.json({ error: "Cross-origin request blocked." }, { status: 403 });
+    return NextResponse.json(
+      { error: "Cross-origin request blocked. / บล็อกคำขอข้ามโดเมน" },
+      { status: 403 }
+    );
   }
   const ip = getClientIp(request);
   const limit = consumeRateLimit(`checkout:${ip}`, 15, 10 * 60 * 1000);
   if (!limit.allowed) {
     return NextResponse.json(
       {
-        error: `Too many checkout attempts. Please retry in ${limit.retryAfterSec} seconds.`,
+        error: `พยายามสั่งซื้อบ่อยเกินไป กรุณารออีก ${limit.retryAfterSec} วินาที / Too many checkout attempts. Retry in ${limit.retryAfterSec}s.`,
         code: "RATE_LIMITED",
       },
       { status: 429 }
@@ -36,10 +56,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
+  const reqLocale =
+    typeof body === "object" && body !== null && "locale" in body && (body as { locale?: unknown }).locale === "en"
+      ? "en"
+      : "th";
+  const isTh = reqLocale === "th";
+
   const parsed = guestCheckoutSchema.safeParse(body);
   if (!parsed.success) {
+    const rawMsg = parsed.error.issues[0]?.message ?? "Invalid checkout form data";
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Invalid checkout form data" },
+      { error: localizeCheckoutValidation(isTh, rawMsg) },
       { status: 400 }
     );
   }
@@ -65,8 +92,24 @@ export async function POST(request: Request) {
   });
 
   if (!res.ok) {
+    let localizedError = res.message;
+    if (parsed.data.locale === "th") {
+      if (res.code === "INSUFFICIENT_STOCK") {
+        localizedError = res.failedSku
+          ? `สต็อกหรือโควต้าพรีออเดอร์ของรหัส ${res.failedSku} ไม่เพียงพอ กรุณาปรับจำนวนในตะกร้าแล้วลองใหม่`
+          : "สต็อกสินค้าบางรายการไม่เพียงพอ กรุณาปรับจำนวนในตะกร้าแล้วลองใหม่";
+      } else if (res.code === "PRODUCT_INACTIVE") {
+        localizedError = res.failedSku
+          ? `สินค้าหรือตัวเลือกรหัส ${res.failedSku} ปิดการจำหน่ายแล้ว กรุณาลบออกจากตะกร้า`
+          : "สินค้าบางรายการปิดการจำหน่ายแล้ว กรุณาตรวจสอบตะกร้าอีกครั้ง";
+      } else if (res.code === "EMPTY_CART") {
+        localizedError = "ตะกร้าสินค้าว่างเปล่า";
+      } else if (res.code === "INVALID_CART") {
+        localizedError = "สามารถสั่งซื้อได้สูงสุด 20 ชิ้นต่อ 1 ตัวเลือกในหนึ่งคำสั่งซื้อ";
+      }
+    }
     return NextResponse.json(
-      { error: res.message, code: res.code, failedSku: res.failedSku },
+      { error: localizedError, code: res.code, failedSku: res.failedSku },
       { status: 409 }
     );
   }

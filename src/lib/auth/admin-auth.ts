@@ -97,6 +97,11 @@ export async function verifyPassword(password: string, storedHash: string): Prom
   return timingSafeEqualHex(bytesToHex(new Uint8Array(bits)), expectedHex);
 }
 
+export async function timingSafeEqualString(a: string, b: string): Promise<boolean> {
+  const [hashA, hashB] = await Promise.all([sha256Hex(a), sha256Hex(b)]);
+  return timingSafeEqualHex(hashA, hashB);
+}
+
 export const DUMMY_PBKDF2_HASH =
   "pbkdf2_sha256$100000$00112233445566778899aabbccddeeff$0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const MAX_LOGIN_ATTEMPT_KEYS = 2000;

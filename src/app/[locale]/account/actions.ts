@@ -63,6 +63,41 @@ async function getCustomerActionClientIp(): Promise<string> {
   }
 }
 
+function localizeCustomerError(locale: Locale, raw: string): string {
+  if (locale !== "th") return raw;
+  const msg = raw.trim();
+  if (/valid email/i.test(msg)) return "กรุณากรอกอีเมลให้ถูกต้อง";
+  if (/full name/i.test(msg)) return "กรุณากรอกชื่อ-นามสกุล (อย่างน้อย 2 ตัวอักษร)";
+  if (/valid phone/i.test(msg)) return "กรุณากรอกเบอร์โทรศัพท์ที่ถูกต้อง (8–20 หลัก)";
+  if (/at least 12 characters/i.test(msg)) return "รหัสผ่านต้องยาวอย่างน้อย 12 ตัวอักษร";
+  if (/too long/i.test(msg)) return "รหัสผ่านยาวเกินกำหนด";
+  if (/uppercase letter/i.test(msg)) return "รหัสผ่านต้องมีตัวพิมพ์ใหญ่อย่างน้อย 1 ตัว";
+  if (/lowercase letter/i.test(msg)) return "รหัสผ่านต้องมีตัวพิมพ์เล็กอย่างน้อย 1 ตัว";
+  if (/one number/i.test(msg)) return "รหัสผ่านต้องมีตัวเลขอย่างน้อย 1 ตัว";
+  if (/Passwords do not match|New passwords do not match/i.test(msg)) return "รหัสผ่านไม่ตรงกัน";
+  if (/Privacy Policy \(PDPA\)/i.test(msg)) return "กรุณายืนยันว่าได้อ่านนโยบายความเป็นส่วนตัว (PDPA)";
+  if (/already exists/i.test(msg)) return "อีเมลนี้ถูกสมัครสมาชิกไว้แล้ว กรุณาเข้าสู่ระบบแทน";
+  if (/enter your password/i.test(msg)) return "กรุณากรอกรหัสผ่าน";
+  if (/Current password is required/i.test(msg)) return "กรุณากรอกรหัสผ่านปัจจุบัน";
+  if (/Current password is incorrect/i.test(msg)) return "รหัสผ่านปัจจุบันไม่ถูกต้อง";
+  if (/Address label is required/i.test(msg)) return "กรุณาระบุชื่อเรียกที่อยู่ (เช่น บ้าน / ที่ทำงาน)";
+  if (/Recipient name is required/i.test(msg)) return "กรุณากรอกชื่อผู้รับ";
+  if (/Street address is required/i.test(msg)) return "กรุณากรอกที่อยู่จัดส่ง";
+  if (/Subdistrict is required/i.test(msg)) return "กรุณากรอกแขวง / ตำบล";
+  if (/District is required/i.test(msg)) return "กรุณากรอกเขต / อำเภอ";
+  if (/Province is required/i.test(msg)) return "กรุณากรอกจังหวัด";
+  if (/Postal code must be 5 digits/i.test(msg)) return "รหัสไปรษณีย์ต้องเป็นตัวเลข 5 หลัก";
+  if (/Invalid password reset link|expired or has already been used/i.test(msg))
+    return "ลิงก์รีเซ็ตรหัสผ่านไม่ถูกต้อง หมดอายุ หรือถูกใช้งานไปแล้ว กรุณาติดต่อ @sowess.bkk เพื่อขอลิงก์ใหม่";
+  if (/type DELETE/i.test(msg)) return "กรุณาพิมพ์คำว่า DELETE เพื่อยืนยันการลบบัญชีถาวร";
+  if (/current password to confirm/i.test(msg)) return "กรุณากรอกรหัสผ่านปัจจุบันเพื่อยืนยัน";
+  return msg;
+}
+
+function tCust(locale: Locale, th: string, en: string): string {
+  return locale === "th" ? th : en;
+}
+
 export async function customerRegisterAction(
   locale: Locale,
   _prev: CustomerActionState,
@@ -78,7 +113,12 @@ export async function customerRegisterAction(
   });
 
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid registration details." };
+    return {
+      error: localizeCustomerError(
+        locale,
+        parsed.error.issues[0]?.message ?? "Invalid registration details."
+      ),
+    };
   }
 
   const ip = await getCustomerActionClientIp();
@@ -89,7 +129,11 @@ export async function customerRegisterAction(
   );
   if (!rate.allowed) {
     return {
-      error: `Too many registration attempts. Please try again in ${rate.retryAfterSec} seconds.`,
+      error: tCust(
+        locale,
+        `มีการพยายามสมัครสมาชิกบ่อยเกินไป กรุณาลองใหม่ในอีก ${rate.retryAfterSec} วินาที`,
+        `Too many registration attempts. Please try again in ${rate.retryAfterSec} seconds.`
+      ),
     };
   }
 
@@ -101,7 +145,7 @@ export async function customerRegisterAction(
   });
 
   if (!res.ok) {
-    return { error: res.message };
+    return { error: localizeCustomerError(locale, res.message) };
   }
 
   await setCustomerSessionCookie(res.sessionToken);
@@ -120,14 +164,23 @@ export async function customerLoginAction(
   });
 
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid email or password." };
+    return {
+      error: localizeCustomerError(
+        locale,
+        parsed.error.issues[0]?.message ?? "Invalid email or password."
+      ),
+    };
   }
 
   const ip = await getCustomerActionClientIp();
   const ipRate = consumeRateLimit(`cust-login-ip:${ip}`, 25, 15 * 60 * 1000);
   if (!ipRate.allowed) {
     return {
-      error: `Too many sign-in attempts. Please retry in ${ipRate.retryAfterSec} seconds.`,
+      error: tCust(
+        locale,
+        `มีการพยายามเข้าสู่ระบบบ่อยเกินไป กรุณารออีก ${ipRate.retryAfterSec} วินาที`,
+        `Too many sign-in attempts. Please retry in ${ipRate.retryAfterSec} seconds.`
+      ),
     };
   }
 
@@ -135,13 +188,19 @@ export async function customerLoginAction(
   const rate = consumeRateLimit(loginRateKey, 8, 15 * 60 * 1000);
   if (!rate.allowed) {
     return {
-      error: `Too many sign-in attempts. Please retry in ${rate.retryAfterSec} seconds.`,
+      error: tCust(
+        locale,
+        `มีการพยายามเข้าสู่ระบบบ่อยเกินไป กรุณารออีก ${rate.retryAfterSec} วินาที`,
+        `Too many sign-in attempts. Please retry in ${rate.retryAfterSec} seconds.`
+      ),
     };
   }
 
   const auth = await authenticateCustomer(parsed.data.email, parsed.data.password);
   if (!auth) {
-    return { error: "Invalid email or password." };
+    return {
+      error: tCust(locale, "อีเมลหรือรหัสผ่านไม่ถูกต้อง", "Invalid email or password."),
+    };
   }
 
   clearRateLimitKey(loginRateKey);
@@ -165,7 +224,9 @@ export async function updateCustomerProfileAction(
   try {
     customer = await requireCustomerSession();
   } catch {
-    return { error: "Please sign in again to continue." };
+    return {
+      error: tCust(locale, "กรุณาเข้าสู่ระบบใหม่อีกครั้ง", "Please sign in again to continue."),
+    };
   }
 
   const parsed = customerProfileSchema.safeParse({
@@ -173,7 +234,12 @@ export async function updateCustomerProfileAction(
     phone: formData.get("phone") ?? "",
   });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid profile data." };
+    return {
+      error: localizeCustomerError(
+        locale,
+        parsed.error.issues[0]?.message ?? "Invalid profile data."
+      ),
+    };
   }
 
   const updated = await updateCustomerProfile(customer.id, {
@@ -181,7 +247,9 @@ export async function updateCustomerProfileAction(
     phone: parsed.data.phone,
   });
   if (!updated) {
-    return { error: "Unable to update profile." };
+    return {
+      error: tCust(locale, "ไม่สามารถอัปเดตข้อมูลส่วนตัวได้", "Unable to update profile."),
+    };
   }
 
   revalidatePath(`/${locale}/account`);
@@ -204,11 +272,13 @@ export async function addCustomerAddressAction(
   try {
     customer = await requireCustomerSession();
   } catch {
-    return { error: "Please sign in again to continue." };
+    return {
+      error: tCust(locale, "กรุณาเข้าสู่ระบบใหม่อีกครั้ง", "Please sign in again to continue."),
+    };
   }
 
   const parsed = customerAddressSchema.safeParse({
-    label: formData.get("label") ?? "Home",
+    label: formData.get("label") ?? (locale === "th" ? "บ้าน" : "Home"),
     recipient_name: formData.get("recipient_name"),
     phone: formData.get("phone"),
     address_line: formData.get("address_line"),
@@ -219,7 +289,12 @@ export async function addCustomerAddressAction(
     is_default: formData.get("is_default") === "on",
   });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid shipping address." };
+    return {
+      error: localizeCustomerError(
+        locale,
+        parsed.error.issues[0]?.message ?? "Invalid shipping address."
+      ),
+    };
   }
 
   await createCustomerAddress(customer.id, parsed.data);
@@ -242,16 +317,18 @@ export async function updateCustomerAddressAction(
   try {
     customer = await requireCustomerSession();
   } catch {
-    return { error: "Please sign in again to continue." };
+    return {
+      error: tCust(locale, "กรุณาเข้าสู่ระบบใหม่อีกครั้ง", "Please sign in again to continue."),
+    };
   }
 
   const addressId = String(formData.get("address_id") ?? "").trim();
   if (!addressId) {
-    return { error: "Missing address ID." };
+    return { error: tCust(locale, "ไม่พบรหัสที่อยู่", "Missing address ID.") };
   }
 
   const parsed = customerAddressSchema.safeParse({
-    label: formData.get("label") ?? "Home",
+    label: formData.get("label") ?? (locale === "th" ? "บ้าน" : "Home"),
     recipient_name: formData.get("recipient_name"),
     phone: formData.get("phone"),
     address_line: formData.get("address_line"),
@@ -262,12 +339,17 @@ export async function updateCustomerAddressAction(
     is_default: formData.get("is_default") === "on",
   });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid shipping address." };
+    return {
+      error: localizeCustomerError(
+        locale,
+        parsed.error.issues[0]?.message ?? "Invalid shipping address."
+      ),
+    };
   }
 
   const updated = await updateCustomerAddress(customer.id, addressId, parsed.data);
   if (!updated) {
-    return { error: "Address not found." };
+    return { error: tCust(locale, "ไม่พบที่อยู่จัดส่งที่ต้องการแก้ไข", "Address not found.") };
   }
 
   revalidatePath(`/${locale}/account`);
@@ -323,13 +405,19 @@ export async function changeCustomerPasswordAction(
   try {
     customer = await requireCustomerSession();
   } catch {
-    return { error: "Please sign in again to continue." };
+    return {
+      error: tCust(locale, "กรุณาเข้าสู่ระบบใหม่อีกครั้ง", "Please sign in again to continue."),
+    };
   }
 
   const rate = consumeRateLimit(`cust-pw:${customer.id}`, 6, 15 * 60 * 1000);
   if (!rate.allowed) {
     return {
-      error: `Too many password attempts. Please retry in ${rate.retryAfterSec} seconds.`,
+      error: tCust(
+        locale,
+        `มีการพยายามเปลี่ยนรหัสผ่านบ่อยเกินไป กรุณารออีก ${rate.retryAfterSec} วินาที`,
+        `Too many password attempts. Please retry in ${rate.retryAfterSec} seconds.`
+      ),
     };
   }
 
@@ -339,7 +427,12 @@ export async function changeCustomerPasswordAction(
     confirm_password: formData.get("confirm_password"),
   });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid password input." };
+    return {
+      error: localizeCustomerError(
+        locale,
+        parsed.error.issues[0]?.message ?? "Invalid password input."
+      ),
+    };
   }
 
   const currentToken = await getCurrentCustomerSessionToken();
@@ -351,7 +444,7 @@ export async function changeCustomerPasswordAction(
   );
 
   if (!res.ok) {
-    return { error: res.message };
+    return { error: localizeCustomerError(locale, res.message) };
   }
 
   return {
@@ -373,14 +466,23 @@ export async function resetCustomerPasswordAction(
     confirm_password: formData.get("confirm_password"),
   });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid password reset submission." };
+    return {
+      error: localizeCustomerError(
+        locale,
+        parsed.error.issues[0]?.message ?? "Invalid password reset submission."
+      ),
+    };
   }
 
   const ip = await getCustomerActionClientIp();
   const rate = consumeRateLimit(`cust-reset:${ip}`, 6, 15 * 60 * 1000);
   if (!rate.allowed) {
     return {
-      error: `Too many attempts. Please retry in ${rate.retryAfterSec} seconds.`,
+      error: tCust(
+        locale,
+        `มีการลองบ่อยเกินไป กรุณารออีก ${rate.retryAfterSec} วินาที`,
+        `Too many attempts. Please retry in ${rate.retryAfterSec} seconds.`
+      ),
     };
   }
 
@@ -389,7 +491,7 @@ export async function resetCustomerPasswordAction(
     parsed.data.new_password
   );
   if (!res.ok) {
-    return { error: res.message };
+    return { error: localizeCustomerError(locale, res.message) };
   }
 
   return {
@@ -409,13 +511,19 @@ export async function deleteCustomerAccountAction(
   try {
     customer = await requireCustomerSession();
   } catch {
-    return { error: "Please sign in again to continue." };
+    return {
+      error: tCust(locale, "กรุณาเข้าสู่ระบบใหม่อีกครั้ง", "Please sign in again to continue."),
+    };
   }
 
   const delRate = consumeRateLimit(`cust-del:${customer.id}`, 6, 15 * 60 * 1000);
   if (!delRate.allowed) {
     return {
-      error: `Too many attempts. Please retry in ${delRate.retryAfterSec} seconds.`,
+      error: tCust(
+        locale,
+        `มีการลองบ่อยเกินไป กรุณารออีก ${delRate.retryAfterSec} วินาที`,
+        `Too many attempts. Please retry in ${delRate.retryAfterSec} seconds.`
+      ),
     };
   }
 
@@ -424,12 +532,17 @@ export async function deleteCustomerAccountAction(
     confirm_phrase: formData.get("confirm_phrase"),
   });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid confirmation." };
+    return {
+      error: localizeCustomerError(
+        locale,
+        parsed.error.issues[0]?.message ?? "Invalid confirmation."
+      ),
+    };
   }
 
   const res = await deleteCustomerAccountPdpa(customer.id, parsed.data.current_password);
   if (!res.ok) {
-    return { error: res.message };
+    return { error: localizeCustomerError(locale, res.message) };
   }
 
   await revokeCurrentCustomerSession();

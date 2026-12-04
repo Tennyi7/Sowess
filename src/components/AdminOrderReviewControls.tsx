@@ -7,7 +7,7 @@ import {
   updateOrderFulfilmentAction,
   type ActionState,
 } from "@/app/admin/actions";
-import type { AdminLocale } from "@/lib/admin-i18n";
+import { formatAdminSlipReviewStatus, type AdminLocale } from "@/lib/admin-i18n-shared";
 import { formatBangkokDateTime } from "@/lib/bangkok-time";
 import type { OrderRow } from "@/lib/db/orders";
 import type { PaymentSubmissionRow } from "@/lib/db/payments";
@@ -42,8 +42,8 @@ export function AdminPaymentReviewBox({
         <span className="font-mono-archival uppercase text-[#595959]">
           {isTh ? `สลิปรหัส ${submission.id}` : `Submission ${submission.id}`}
         </span>
-        <span className="border border-[#111111] px-2 py-0.5 font-mono-archival text-[10px] uppercase">
-          {submission.review_status}
+        <span className="border border-[#111111] px-2 py-0.5 font-mono-archival text-[10px]">
+          {formatAdminSlipReviewStatus(locale, submission.review_status)}
         </span>
       </div>
 
@@ -98,10 +98,14 @@ export function AdminPaymentReviewBox({
         ) : (
         <>
           <div>
-            <label className="block font-mono-archival text-[10px] uppercase text-[#595959]">
+            <label
+              htmlFor={`review-note-${submission.id}`}
+              className="block font-mono-archival text-[10px] uppercase text-[#595959]"
+            >
               {isTh ? "บันทึกการตรวจสอบ (เก็บใน Audit Log)" : "Verification Note (Logged in Audit Trail)"}
             </label>
             <input
+              id={`review-note-${submission.id}`}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={

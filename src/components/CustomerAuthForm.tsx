@@ -55,8 +55,11 @@ export function CustomerAuthForm({
 
           {mode === "register" && (
             <div>
-              <label className="block text-xs text-[#595959]">{dict.account.fullName}</label>
+              <label htmlFor="cust-auth-fullname" className="block text-xs text-[#595959]">
+                {dict.account.fullName}
+              </label>
               <input
+                id="cust-auth-fullname"
                 name="full_name"
                 type="text"
                 required
@@ -69,8 +72,11 @@ export function CustomerAuthForm({
           )}
 
           <div>
-            <label className="block text-xs text-[#595959]">{dict.account.email}</label>
+            <label htmlFor="cust-auth-email" className="block text-xs text-[#595959]">
+              {dict.account.email}
+            </label>
             <input
+              id="cust-auth-email"
               name="email"
               type="email"
               required
@@ -81,8 +87,11 @@ export function CustomerAuthForm({
 
           {mode === "register" && (
             <div>
-              <label className="block text-xs text-[#595959]">{dict.account.phoneOptional}</label>
+              <label htmlFor="cust-auth-phone" className="block text-xs text-[#595959]">
+                {dict.account.phoneOptional}
+              </label>
               <input
+                id="cust-auth-phone"
                 name="phone"
                 type="tel"
                 placeholder="08X-XXX-XXXX"
@@ -93,8 +102,11 @@ export function CustomerAuthForm({
           )}
 
           <div>
-            <label className="block text-xs text-[#595959]">{dict.account.password}</label>
+            <label htmlFor="cust-auth-password" className="block text-xs text-[#595959]">
+              {dict.account.password}
+            </label>
             <input
+              id="cust-auth-password"
               name="password"
               type="password"
               required
@@ -110,10 +122,11 @@ export function CustomerAuthForm({
           {mode === "register" && (
             <>
               <div>
-                <label className="block text-xs text-[#595959]">
+                <label htmlFor="cust-auth-confirm-password" className="block text-xs text-[#595959]">
                   {dict.account.confirmPassword}
                 </label>
                 <input
+                  id="cust-auth-confirm-password"
                   name="confirm_password"
                   type="password"
                   required

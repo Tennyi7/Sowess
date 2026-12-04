@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { StoreHeader } from "@/components/StoreHeader";
 import { StoreFooter } from "@/components/StoreFooter";
 import { CartProvider } from "@/components/CartContext";
+import { HtmlLangSync } from "@/components/HtmlLangSync";
 import { getCurrentCustomer } from "@/lib/auth/customer-auth";
 import { getDictionary, isLocale } from "@/lib/i18n";
 import { isStagingBannerEnabled } from "@/lib/runtime-config";
@@ -24,6 +25,7 @@ export default async function LocaleLayout({
 
   return (
     <CartProvider locale={locale}>
+      <HtmlLangSync locale={locale} />
       <div lang={locale} className="flex min-h-screen flex-col bg-white text-[#111111]">
         {/* Toggleable staging preview banner (controlled by SHOW_STAGING_BANNER env flag) */}
         {showStagingBanner && (

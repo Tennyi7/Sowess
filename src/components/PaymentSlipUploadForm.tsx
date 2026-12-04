@@ -88,10 +88,14 @@ export function PaymentSlipUploadForm({
       )}
 
       <div>
-        <label className="block font-mono-archival text-[11px] uppercase tracking-[0.1em] text-[#595959]">
+        <label
+          htmlFor="slip-file-input"
+          className="block font-mono-archival text-[11px] uppercase tracking-[0.1em] text-[#595959]"
+        >
           {isTh ? "เลือกไฟล์สลิปโอนเงิน (JPG / PNG / WebP สูงสุด 5 MB)" : "Select Payment Slip (JPG / PNG / WebP, max 5 MB)"}
         </label>
         <input
+          id="slip-file-input"
           ref={fileInputRef}
           type="file"
           required
@@ -102,10 +106,14 @@ export function PaymentSlipUploadForm({
       </div>
 
       <div>
-        <label className="block font-mono-archival text-[11px] uppercase tracking-[0.1em] text-[#595959]">
+        <label
+          htmlFor="slip-transfer-note"
+          className="block font-mono-archival text-[11px] uppercase tracking-[0.1em] text-[#595959]"
+        >
           {isTh ? "เวลาที่โอนโดยประมาณ (ไม่บังคับ)" : "Transfer Time Note (Optional)"}
         </label>
         <input
+          id="slip-transfer-note"
           type="text"
           value={transferredAtNote}
           onChange={(e) => setTransferredAtNote(e.target.value)}

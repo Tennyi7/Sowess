@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Ruler, X } from "lucide-react";
 import { formatThb } from "@/lib/money";
@@ -98,6 +98,19 @@ export function ProductDetailClient({ product, locale }: ProductDetailClientProp
     const next = sameSize ?? matching[0];
     if (next) setSelectedVariantId(next.id);
   }
+
+  useEffect(() => {
+    if (!sizeGuideOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setSizeGuideOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [sizeGuideOpen]);
+
+  const selectedPreorderEta = selectedVariant
+    ? (locale === "th" ? selectedVariant.preorder_eta_th : selectedVariant.preorder_eta_en).trim()
+    : "";
 
   return (
     <div className="mx-auto max-w-[1360px] px-4 py-8 sm:px-8 sm:py-12 lg:px-12">
@@ -275,14 +288,17 @@ export function ProductDetailClient({ product, locale }: ProductDetailClientProp
                 <div className="mt-2.5 grid grid-cols-4 gap-2">
                   {variantsForColor.map((v) => {
                     const active = selectedVariant?.id === v.id;
-                    const available = variantReadyQty(v) > 0 || variantPreorderOpen(v);
+                    const available =
+                      product.status !== "sold_out" &&
+                      (variantReadyQty(v) > 0 || variantPreorderOpen(v));
                     return (
                       <button
                         key={v.id}
                         type="button"
+                        disabled={!available && product.status === "sold_out"}
                         onClick={() => setSelectedVariantId(v.id)}
                         className={`min-h-[44px] border px-2 font-mono-archival text-xs tracking-[0.06em] uppercase transition-colors ${
-                          active
+                          active && available
                             ? "border-[#111111] bg-[#0A0A0A] text-[#FAFAFA]"
                             : available
                               ? "border-[#E2E1DD] bg-white text-[#111111] hover:border-[#111111]"
@@ -318,12 +334,12 @@ export function ProductDetailClient({ product, locale }: ProductDetailClientProp
                     <p className="font-mono-archival text-[11px] font-semibold tracking-[0.12em] uppercase">
                       {dict.pdp.preOrderNoticeTitle}
                     </p>
-                    <p className="mt-1.5 text-[#FAFAFA]/90">
-                      <span className="text-[#A3A3A3]">{dict.pdp.preOrderEtaLabel}: </span>
-                      {locale === "th"
-                        ? selectedVariant.preorder_eta_th
-                        : selectedVariant.preorder_eta_en}
-                    </p>
+                    {selectedPreorderEta && (
+                      <p className="mt-1.5 text-[#FAFAFA]/90">
+                        <span className="text-[#A3A3A3]">{dict.pdp.preOrderEtaLabel}: </span>
+                        {selectedPreorderEta}
+                      </p>
+                    )}
                     {selectedVariant.preorder_cap_qty !== null && (
                       <p className="mt-1 font-mono-archival text-[11px] text-[#A3A3A3]">
                         {dict.pdp.preOrderCapLabel}:{" "}
@@ -375,6 +391,7 @@ export function ProductDetailClient({ product, locale }: ProductDetailClientProp
               <div>
                 <button
                   type="button"
+                  aria-expanded={openAccordion === "details"}
                   onClick={() =>
                     setOpenAccordion((cur) => (cur === "details" ? null : "details"))
                   }
@@ -396,6 +413,7 @@ export function ProductDetailClient({ product, locale }: ProductDetailClientProp
               <div>
                 <button
                   type="button"
+                  aria-expanded={openAccordion === "shipping"}
                   onClick={() =>
                     setOpenAccordion((cur) => (cur === "shipping" ? null : "shipping"))
                   }
@@ -420,6 +438,7 @@ export function ProductDetailClient({ product, locale }: ProductDetailClientProp
                 <div>
                   <button
                     type="button"
+                    aria-expanded={openAccordion === "preorder"}
                     onClick={() =>
                       setOpenAccordion((cur) => (cur === "preorder" ? null : "preorder"))
                     }
@@ -454,7 +473,12 @@ export function ProductDetailClient({ product, locale }: ProductDetailClientProp
             onClick={() => setSizeGuideOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 flex h-full w-full max-w-md flex-col bg-white p-6 sm:p-8">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={dict.pdp.sizeGuideTitle}
+            className="relative z-10 flex h-full w-full max-w-md flex-col bg-white p-6 sm:p-8"
+          >
             <div className="flex items-center justify-between border-b border-[#E2E1DD] pb-4">
               <h2 className="font-display text-lg font-semibold uppercase tracking-[0.04em] text-[#111111]">
                 {dict.pdp.sizeGuideTitle}

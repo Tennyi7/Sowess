@@ -6,7 +6,12 @@ import {
   AdminFulfilmentForms,
   AdminPaymentReviewBox,
 } from "@/components/AdminOrderReviewControls";
-import { getAdminLocale, tAdmin } from "@/lib/admin-i18n";
+import {
+  formatAdminFulfilmentStatus,
+  formatAdminPaymentStatus,
+  getAdminLocale,
+  tAdmin,
+} from "@/lib/admin-i18n";
 import { getCurrentAdmin, hasAnyAdminUser } from "@/lib/auth/admin-auth";
 import { formatBangkokDateTime } from "@/lib/bangkok-time";
 import { getOrderFullDetailForAdmin } from "@/lib/db/payments";
@@ -60,14 +65,14 @@ export default async function AdminOrderDetailPage({
             <h1 className="mt-1 font-display text-2xl font-semibold uppercase tracking-[0.02em]">
               {order.order_ref}
             </h1>
-            <div className="mt-2 flex flex-wrap gap-2 font-mono-archival text-[10px] uppercase">
+            <div className="mt-2 flex flex-wrap gap-2 font-mono-archival text-[10px]">
               <span className="border border-[#111111] bg-white px-2 py-0.5">
                 {tAdmin(locale, "ชำระเงิน: ", "Payment: ")}
-                {order.payment_status}
+                {formatAdminPaymentStatus(locale, order.payment_status)}
               </span>
               <span className="border border-[#111111] bg-white px-2 py-0.5">
                 {tAdmin(locale, "จัดส่ง: ", "Fulfilment: ")}
-                {order.fulfilment_status}
+                {formatAdminFulfilmentStatus(locale, order.fulfilment_status)}
               </span>
               <span
                 className={`px-2 py-0.5 ${

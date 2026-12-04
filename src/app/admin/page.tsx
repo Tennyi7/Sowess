@@ -17,7 +17,7 @@ import {
   listAdminProducts,
   listEnrichedAuditLogs,
 } from "@/lib/db/catalogue";
-import { listAdminOrders } from "@/lib/db/orders";
+import { getAdminOrderKpiSummary } from "@/lib/db/orders";
 import { formatThb } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
@@ -56,9 +56,19 @@ export default async function AdminOverviewPage({
   const canWriteProducts = admin.permissions.includes("products:write");
   const canViewAuditLogs = admin.permissions.includes("admins:manage");
 
-  const [products, allOrders, auditLogs] = await Promise.all([
+  const [products, orderKpis, auditLogs] = await Promise.all([
     canWriteProducts ? listAdminProducts() : Promise.resolve([]),
-    canReadOrders ? listAdminOrders(undefined, null) : Promise.resolve([]),
+    canReadOrders
+      ? getAdminOrderKpiSummary({
+          startUtcIso: bounds.startUtcIso,
+          endUtcIso: bounds.endUtcIso,
+        })
+      : Promise.resolve({
+          allOrdersCount: 0,
+          periodOrdersCount: 0,
+          pendingPaymentReviews: 0,
+          grossOrderSatang: 0,
+        }),
     canViewAuditLogs
       ? listEnrichedAuditLogs({
           limit: 50,
@@ -68,18 +78,7 @@ export default async function AdminOverviewPage({
       : Promise.resolve([]),
   ]);
 
-  const filteredOrders = allOrders.filter((o) => {
-    if (bounds.startUtcIso && o.created_at < bounds.startUtcIso) return false;
-    if (bounds.endUtcIso && o.created_at >= bounds.endUtcIso) return false;
-    return true;
-  });
-
-  const pendingPaymentReviews = filteredOrders.filter(
-    (o) => o.payment_status === "payment_review"
-  ).length;
-  const grossOrderSatang = filteredOrders
-    .filter((o) => o.fulfilment_status !== "cancelled")
-    .reduce((sum, o) => sum + o.grand_total_satang, 0);
+  const { allOrdersCount, periodOrdersCount, pendingPaymentReviews, grossOrderSatang } = orderKpis;
   const lowStockVariants = products.flatMap((p) =>
     p.variants.filter(
       (v) => v.is_active === 1 && v.preorder_enabled === 0 && computeVariantAvailableReady(v) <= 3
@@ -116,7 +115,7 @@ export default async function AdminOverviewPage({
                 href="/admin/orders"
                 className="inline-flex h-10 items-center border border-[#111111] bg-white px-4 font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#111111] hover:bg-[#ECEBE8]"
               >
-                {tAdmin(locale, "คำสั่งซื้อทั้งหมด", "All Orders")} ({allOrders.length})
+                {tAdmin(locale, "คำสั่งซื้อทั้งหมด", "All Orders")} ({allOrdersCount})
               </Link>
             )}
             {canWriteProducts && (
@@ -155,10 +154,10 @@ export default async function AdminOverviewPage({
                 <p className="font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#595959]">
                   {tAdmin(locale, "คำสั่งซื้อ (ช่วงที่เลือก)", "Orders (Period)")}
                 </p>
-                <p className="mt-2 font-display text-3xl font-semibold">{filteredOrders.length}</p>
+                <p className="mt-2 font-display text-3xl font-semibold">{periodOrdersCount}</p>
               </Link>
               <Link
-                href="/admin/orders"
+                href="/admin/orders?payment=payment_review"
                 className="border border-[#E2E1DD] bg-white p-5 hover:border-[#111111]"
               >
                 <p className="font-mono-archival text-[10px] tracking-[0.1em] uppercase text-[#595959]">

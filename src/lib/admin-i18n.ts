@@ -1,14 +1,15 @@
 import { cookies } from "next/headers";
+import {
+  ADMIN_LOCALE_COOKIE,
+  normalizeAdminLocale,
+  type AdminLocale,
+} from "@/lib/admin-i18n-shared";
 
-export const ADMIN_LOCALE_COOKIE = "sowess_admin_locale";
-export type AdminLocale = "th" | "en";
-
-export function normalizeAdminLocale(raw?: string | null): AdminLocale {
-  return raw === "en" ? "en" : "th";
-}
+export * from "@/lib/admin-i18n-shared";
 
 /**
  * Reads the persisted admin UI language preference (defaults to Thai `"th"`).
+ * Server-only (uses `next/headers`); Client Components should import from `@/lib/admin-i18n-shared`.
  */
 export async function getAdminLocale(): Promise<AdminLocale> {
   try {
@@ -17,19 +18,4 @@ export async function getAdminLocale(): Promise<AdminLocale> {
   } catch {
     return "th";
   }
-}
-
-export function tAdmin(locale: AdminLocale, th: string, en: string): string {
-  return locale === "th" ? th : en;
-}
-
-export function formatAdminRoleLabel(locale: AdminLocale, roleCode: string): string {
-  if (locale !== "th") return roleCode;
-  const map: Record<string, string> = {
-    owner: "เจ้าของร้าน (Owner)",
-    store_manager: "ผู้จัดการร้าน (Store Manager)",
-    order_fulfilment: "ทีมจัดส่ง (Order Fulfilment)",
-    catalogue_editor: "ทีมสินค้า (Catalogue Editor)",
-  };
-  return map[roleCode] ?? roleCode;
 }

@@ -4,7 +4,14 @@ import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { ADMIN_LOCALE_COOKIE, normalizeAdminLocale } from "@/lib/admin-i18n";
+import {
+  ADMIN_LOCALE_COOKIE,
+  formatAdminPaymentStatus,
+  getAdminLocale,
+  localizeAdminError,
+  normalizeAdminLocale,
+  tAdmin,
+} from "@/lib/admin-i18n";
 import { consumeRateLimit } from "@/lib/security/rate-limit";
 import {
   authenticateAdmin,
@@ -22,6 +29,7 @@ import {
   setAdminSessionCookie,
   setAdminUserActiveStatus,
   STAFF_ROLE_CODES,
+  timingSafeEqualString,
   updateAdminUserDisplayName,
   updateAdminUserRole,
   type AdminRoleCode,
@@ -79,19 +87,33 @@ export async function setupInitialOwnerAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const locale = await getAdminLocale();
   const ip = await getAdminActionClientIp();
   const setupRate = consumeRateLimit(`admin-setup:${ip}`, 5, 15 * 60 * 1000);
   if (!setupRate.allowed) {
     return {
-      error: `Too many setup attempts. Try again in ${setupRate.retryAfterSec} seconds.`,
+      error: tAdmin(
+        locale,
+        `มีการลองตั้งค่าบ่อยเกินไป กรุณารออีก ${setupRate.retryAfterSec} วินาที`,
+        `Too many setup attempts. Try again in ${setupRate.retryAfterSec} seconds.`
+      ),
     };
   }
 
   const requiredBootstrapSecret = process.env.ADMIN_BOOTSTRAP_SECRET?.trim();
   if (requiredBootstrapSecret) {
     const providedSecret = String(formData.get("bootstrap_secret") ?? "").trim();
-    if (!providedSecret || providedSecret !== requiredBootstrapSecret) {
-      return { error: "Invalid setup authorization code (ADMIN_BOOTSTRAP_SECRET)." };
+    const secretOk =
+      Boolean(providedSecret) &&
+      (await timingSafeEqualString(providedSecret, requiredBootstrapSecret));
+    if (!secretOk) {
+      return {
+        error: tAdmin(
+          locale,
+          "รหัสยืนยันการตั้งค่าระบบ (ADMIN_BOOTSTRAP_SECRET) ไม่ถูกต้อง",
+          "Invalid setup authorization code (ADMIN_BOOTSTRAP_SECRET)."
+        ),
+      };
     }
   }
 
@@ -102,7 +124,9 @@ export async function setupInitialOwnerAction(
   });
 
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    return {
+      error: localizeAdminError(locale, parsed.error.issues[0]?.message ?? "Invalid input"),
+    };
   }
 
   try {
@@ -116,7 +140,12 @@ export async function setupInitialOwnerAction(
       await setAdminSessionCookie(auth.sessionToken);
     }
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to initialize owner admin" };
+    return {
+      error: localizeAdminError(
+        locale,
+        err instanceof Error ? err.message : "Failed to initialize owner admin"
+      ),
+    };
   }
 
   redirect("/admin");
@@ -126,30 +155,51 @@ export async function adminLoginAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const locale = await getAdminLocale();
   const parsed = adminLoginSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
   });
 
   if (!parsed.success) {
-    return { error: "Invalid email or password format." };
+    return {
+      error: tAdmin(
+        locale,
+        "รูปแบบอีเมลหรือรหัสผ่านไม่ถูกต้อง",
+        "Invalid email or password format."
+      ),
+    };
   }
 
   const ip = await getAdminActionClientIp();
   const ipRate = consumeRateLimit(`admin-login-ip:${ip}`, 20, 15 * 60 * 1000);
   if (!ipRate.allowed) {
-    return { error: `Too many login attempts. Try again in ${ipRate.retryAfterSec} seconds.` };
+    return {
+      error: tAdmin(
+        locale,
+        `มีการพยายามเข้าสู่ระบบบ่อยเกินไป กรุณารออีก ${ipRate.retryAfterSec} วินาที`,
+        `Too many login attempts. Try again in ${ipRate.retryAfterSec} seconds.`
+      ),
+    };
   }
   const rateKey = `${ip}:${parsed.data.email.toLowerCase()}`;
   const limit = checkLoginRateLimit(rateKey);
   if (!limit.allowed) {
-    return { error: `Too many login attempts. Try again in ${limit.retryAfterSec} seconds.` };
+    return {
+      error: tAdmin(
+        locale,
+        `มีการพยายามเข้าสู่ระบบบ่อยเกินไป กรุณารออีก ${limit.retryAfterSec} วินาที`,
+        `Too many login attempts. Try again in ${limit.retryAfterSec} seconds.`
+      ),
+    };
   }
 
   const result = await authenticateAdmin(parsed.data.email, parsed.data.password);
   if (!result) {
     recordFailedLoginAttempt(rateKey);
-    return { error: "Invalid email or password." };
+    return {
+      error: tAdmin(locale, "อีเมลหรือรหัสผ่านไม่ถูกต้อง", "Invalid email or password."),
+    };
   }
 
   clearLoginRateLimit(rateKey);
@@ -166,11 +216,18 @@ export async function createProductAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const locale = await getAdminLocale();
   let admin;
   try {
     admin = await requireAdminPermission("products:write");
   } catch {
-    return { error: "Unauthorized. Please sign in as an authorized admin." };
+    return {
+      error: tAdmin(
+        locale,
+        "ไม่มีสิทธิ์ดำเนินการ กรุณาเข้าสู่ระบบผู้ดูแลที่มีสิทธิ์จัดการสินค้า",
+        "Unauthorized. Please sign in as an authorized admin."
+      ),
+    };
   }
 
   const parsed = productFormSchema.safeParse({
@@ -191,14 +248,21 @@ export async function createProductAction(
   });
 
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid product data" };
+    return {
+      error: localizeAdminError(locale, parsed.error.issues[0]?.message ?? "Invalid product data"),
+    };
   }
 
   let newId: string;
   try {
     newId = await createProductAdmin(admin.id, parsed.data);
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to create product" };
+    return {
+      error: localizeAdminError(
+        locale,
+        err instanceof Error ? err.message : "Failed to create product"
+      ),
+    };
   }
 
   revalidatePath("/th");
@@ -214,11 +278,14 @@ export async function updateProductAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const locale = await getAdminLocale();
   let admin;
   try {
     admin = await requireAdminPermission("products:write");
   } catch {
-    return { error: "Unauthorized." };
+    return {
+      error: tAdmin(locale, "ไม่มีสิทธิ์ดำเนินการ กรุณาเข้าสู่ระบบใหม่", "Unauthorized."),
+    };
   }
 
   const parsed = productFormSchema.safeParse({
@@ -239,7 +306,9 @@ export async function updateProductAction(
   });
 
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid product data" };
+    return {
+      error: localizeAdminError(locale, parsed.error.issues[0]?.message ?? "Invalid product data"),
+    };
   }
 
   try {
@@ -251,7 +320,12 @@ export async function updateProductAction(
       seo_desc_en: formData.has("seo_desc_en") ? parsed.data.seo_desc_en : undefined,
     });
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to update product" };
+    return {
+      error: localizeAdminError(
+        locale,
+        err instanceof Error ? err.message : "Failed to update product"
+      ),
+    };
   }
 
   revalidatePath("/th");
@@ -259,7 +333,13 @@ export async function updateProductAction(
   revalidatePath("/th/shop");
   revalidatePath("/en/shop");
   revalidatePath(`/admin/products/${productId}`);
-  return { success: "Product updated and recorded in audit log." };
+  return {
+    success: tAdmin(
+      locale,
+      "บันทึกการแก้ไขสินค้าและจดลง Audit Log เรียบร้อยแล้ว",
+      "Product updated and recorded in audit log."
+    ),
+  };
 }
 
 export async function archiveProductAction(formData: FormData): Promise<void> {
@@ -284,11 +364,14 @@ export async function createVariantAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const locale = await getAdminLocale();
   let admin;
   try {
     admin = await requireAdminPermission("products:write");
   } catch {
-    return { error: "Unauthorized." };
+    return {
+      error: tAdmin(locale, "ไม่มีสิทธิ์ดำเนินการ กรุณาเข้าสู่ระบบใหม่", "Unauthorized."),
+    };
   }
 
   const parsed = variantFormSchema.safeParse({
@@ -309,7 +392,9 @@ export async function createVariantAction(
   });
 
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid variant data" };
+    return {
+      error: localizeAdminError(locale, parsed.error.issues[0]?.message ?? "Invalid variant data"),
+    };
   }
 
   // Least-privilege RBAC: roles without `inventory:adjust` (e.g. catalogue_editor) cannot inject initial stock or pre-order caps
@@ -320,8 +405,11 @@ export async function createVariantAction(
       parsed.data.preorder_cap_qty !== null)
   ) {
     return {
-      error:
-        "Inventory permission (`inventory:adjust`) is required to set stock quantity or pre-order caps. Create with 0 stock and ask a Store Manager or Owner to stock it.",
+      error: tAdmin(
+        locale,
+        "ต้องมีสิทธิ์จัดการสต็อก (ผู้จัดการร้าน หรือ เจ้าของร้าน) จึงจะกำหนดจำนวนสต็อกหรือพรีออเดอร์ได้ บัญชีทีมสินค้าสามารถสร้างตัวเลือกแบบสต็อก 0 เท่านั้น",
+        "Inventory permission (`inventory:adjust`) is required to set stock quantity or pre-order caps. Create with 0 stock and ask a Store Manager or Owner to stock it."
+      ),
     };
   }
 
@@ -348,24 +436,42 @@ export async function createVariantAction(
       is_active: parsed.data.is_active ? 1 : 0,
     });
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to add variant" };
+    return {
+      error: localizeAdminError(
+        locale,
+        err instanceof Error ? err.message : "Failed to add variant"
+      ),
+    };
   }
 
   revalidatePath("/th/shop");
   revalidatePath("/en/shop");
   revalidatePath(`/admin/products/${productId}`);
-  return { success: "Variant created and recorded in audit log." };
+  return {
+    success: tAdmin(
+      locale,
+      "เพิ่มตัวเลือกสินค้าและบันทึกลง Audit Log เรียบร้อยแล้ว",
+      "Variant created and recorded in audit log."
+    ),
+  };
 }
 
 export async function updateVariantQuickAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const locale = await getAdminLocale();
   let admin;
   try {
     admin = await requireAdminPermission("inventory:adjust");
   } catch {
-    return { error: "Unauthorized." };
+    return {
+      error: tAdmin(
+        locale,
+        "ไม่มีสิทธิ์ปรับสต็อกหรือราคา (ต้องใช้สิทธิ์ inventory:adjust)",
+        "Unauthorized."
+      ),
+    };
   }
 
   const parsed = variantQuickUpdateSchema.safeParse({
@@ -381,7 +487,12 @@ export async function updateVariantQuickAction(
   });
 
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid variant update" };
+    return {
+      error: localizeAdminError(
+        locale,
+        parsed.error.issues[0]?.message ?? "Invalid variant update"
+      ),
+    };
   }
 
   try {
@@ -396,53 +507,79 @@ export async function updateVariantQuickAction(
       is_active: parsed.data.is_active ? 1 : 0,
     });
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to update variant" };
+    return {
+      error: localizeAdminError(
+        locale,
+        err instanceof Error ? err.message : "Failed to update variant"
+      ),
+    };
   }
 
   revalidatePath("/th/shop");
   revalidatePath("/en/shop");
   revalidatePath(`/admin/products/${parsed.data.product_id}`);
-  return { success: "Variant saved and audited." };
+  return {
+    success: tAdmin(locale, "บันทึกตัวเลือกสินค้าเรียบร้อยแล้ว", "Variant saved and audited."),
+  };
 }
 
 export async function updateShippingSettingsAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const locale = await getAdminLocale();
   let admin;
   try {
     admin = await requireAdminPermission("settings:payment_write");
   } catch {
-    return { error: "Unauthorized." };
+    return {
+      error: tAdmin(locale, "ไม่มีสิทธิ์แก้ไขการตั้งค่า (เฉพาะเจ้าของร้าน)", "Unauthorized."),
+    };
   }
 
   const parsed = shippingSettingsSchema.safeParse({
     shipping_flat_rate_thb: formData.get("shipping_flat_rate_thb"),
   });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid shipping rate" };
+    return {
+      error: localizeAdminError(locale, parsed.error.issues[0]?.message ?? "Invalid shipping rate"),
+    };
   }
 
   try {
     const satang = parseShippingThbToSatang(parsed.data.shipping_flat_rate_thb);
     await updateShippingFlatRateAdmin(admin.id, satang);
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to save shipping setting" };
+    return {
+      error: localizeAdminError(
+        locale,
+        err instanceof Error ? err.message : "Failed to save shipping setting"
+      ),
+    };
   }
 
   revalidatePath("/admin/settings");
-  return { success: "Shipping flat rate saved and recorded in audit log." };
+  return {
+    success: tAdmin(
+      locale,
+      "บันทึกค่าจัดส่งเหมาจ่ายและจดลง Audit Log เรียบร้อยแล้ว",
+      "Shipping flat rate saved and recorded in audit log."
+    ),
+  };
 }
 
 export async function savePaymentSettingsAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const locale = await getAdminLocale();
   let admin;
   try {
     admin = await requireAdminPermission("settings:payment_write");
   } catch {
-    return { error: "Unauthorized." };
+    return {
+      error: tAdmin(locale, "ไม่มีสิทธิ์แก้ไขข้อมูลการรับชำระเงิน (เฉพาะเจ้าของร้าน)", "Unauthorized."),
+    };
   }
 
   const parsed = paymentSettingsSchema.safeParse({
@@ -456,7 +593,12 @@ export async function savePaymentSettingsAction(
   });
 
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid payment settings" };
+    return {
+      error: localizeAdminError(
+        locale,
+        parsed.error.issues[0]?.message ?? "Invalid payment settings"
+      ),
+    };
   }
 
   let qrFile: { bytes: Uint8Array; mime: string } | null = null;
@@ -472,22 +614,36 @@ export async function savePaymentSettingsAction(
       clearQr: formData.get("clear_qr") === "on",
     });
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to save payment settings" };
+    return {
+      error: localizeAdminError(
+        locale,
+        err instanceof Error ? err.message : "Failed to save payment settings"
+      ),
+    };
   }
 
   revalidatePath("/admin/settings");
-  return { success: "Payment settings saved and recorded in audit log." };
+  return {
+    success: tAdmin(
+      locale,
+      "บันทึกข้อมูลการรับชำระเงินและจดลง Audit Log เรียบร้อยแล้ว",
+      "Payment settings saved and recorded in audit log."
+    ),
+  };
 }
 
 export async function reviewPaymentSubmissionAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const locale = await getAdminLocale();
   let admin;
   try {
     admin = await requireAdminPermission("payments:verify");
   } catch {
-    return { error: "Unauthorized." };
+    return {
+      error: tAdmin(locale, "ไม่มีสิทธิ์ตรวจสอบการชำระเงิน", "Unauthorized."),
+    };
   }
 
   const parsed = paymentReviewSchema.safeParse({
@@ -497,7 +653,12 @@ export async function reviewPaymentSubmissionAction(
   });
 
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid payment review input" };
+    return {
+      error: localizeAdminError(
+        locale,
+        parsed.error.issues[0]?.message ?? "Invalid payment review input"
+      ),
+    };
   }
 
   try {
@@ -505,9 +666,21 @@ export async function reviewPaymentSubmissionAction(
     revalidatePath("/admin");
     revalidatePath("/admin/orders");
     revalidatePath(`/admin/orders/${res.orderId}`);
-    return { success: `Payment status updated to ${res.newPaymentStatus.toUpperCase()} and audited.` };
+    const statusLabel = formatAdminPaymentStatus(locale, res.newPaymentStatus);
+    return {
+      success: tAdmin(
+        locale,
+        `อัปเดตสถานะการชำระเงินเป็น "${statusLabel}" และบันทึกใน Audit Log เรียบร้อยแล้ว`,
+        `Payment status updated to ${statusLabel.toUpperCase()} and audited.`
+      ),
+    };
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to update payment status" };
+    return {
+      error: localizeAdminError(
+        locale,
+        err instanceof Error ? err.message : "Failed to update payment status"
+      ),
+    };
   }
 }
 
@@ -515,11 +688,14 @@ export async function updateOrderFulfilmentAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const locale = await getAdminLocale();
   let admin;
   try {
     admin = await requireAdminPermission("fulfilment:update");
   } catch {
-    return { error: "Unauthorized." };
+    return {
+      error: tAdmin(locale, "ไม่มีสิทธิ์อัปเดตสถานะการจัดส่ง", "Unauthorized."),
+    };
   }
 
   const parsed = fulfilmentUpdateSchema.safeParse({
@@ -527,29 +703,46 @@ export async function updateOrderFulfilmentAction(
     fulfilmentStatus: formData.get("fulfilment_status"),
   });
   if (!parsed.success) {
-    return { error: "Invalid fulfilment status." };
+    return {
+      error: tAdmin(locale, "สถานะการจัดส่งไม่ถูกต้อง", "Invalid fulfilment status."),
+    };
   }
 
   try {
     await updateOrderFulfilmentAdmin(admin.id, parsed.data.orderId, parsed.data.fulfilmentStatus);
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to update fulfilment status" };
+    return {
+      error: localizeAdminError(
+        locale,
+        err instanceof Error ? err.message : "Failed to update fulfilment status"
+      ),
+    };
   }
 
+  revalidatePath("/admin");
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${parsed.data.orderId}`);
-  return { success: "Fulfilment status updated and audited." };
+  return {
+    success: tAdmin(
+      locale,
+      "อัปเดตสถานะการจัดส่งและบันทึกใน Audit Log เรียบร้อยแล้ว",
+      "Fulfilment status updated and audited."
+    ),
+  };
 }
 
 export async function addOrderShipmentAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const locale = await getAdminLocale();
   let admin;
   try {
     admin = await requireAdminPermission("fulfilment:update");
   } catch {
-    return { error: "Unauthorized." };
+    return {
+      error: tAdmin(locale, "ไม่มีสิทธิ์บันทึกเลขพัสดุ", "Unauthorized."),
+    };
   }
 
   const parsed = addShipmentSchema.safeParse({
@@ -561,29 +754,52 @@ export async function addOrderShipmentAction(
   });
 
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid shipment details" };
+    return {
+      error: localizeAdminError(
+        locale,
+        parsed.error.issues[0]?.message ?? "Invalid shipment details"
+      ),
+    };
   }
 
   try {
     await addOrderShipmentAdmin(admin.id, parsed.data);
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to save shipment" };
+    return {
+      error: localizeAdminError(
+        locale,
+        err instanceof Error ? err.message : "Failed to save shipment"
+      ),
+    };
   }
 
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${parsed.data.orderId}`);
-  return { success: "Carrier & tracking number saved and audited." };
+  return {
+    success: tAdmin(
+      locale,
+      "บันทึกบริษัทขนส่งและเลขพัสดุเรียบร้อยแล้ว",
+      "Carrier & tracking number saved and audited."
+    ),
+  };
 }
 
 export async function createStaffAdminAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const locale = await getAdminLocale();
   let admin;
   try {
     admin = await requireAdminPermission("admins:manage");
   } catch {
-    return { error: "Forbidden — Owner permission required." };
+    return {
+      error: tAdmin(
+        locale,
+        "เฉพาะเจ้าของร้าน (Owner) เท่านั้นที่สร้างบัญชีทีมงานได้",
+        "Forbidden — Owner permission required."
+      ),
+    };
   }
 
   const parsed = adminSetupSchema.safeParse({
@@ -592,12 +808,17 @@ export async function createStaffAdminAction(
     password: formData.get("password"),
   });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Invalid staff admin details" };
+    return {
+      error: localizeAdminError(
+        locale,
+        parsed.error.issues[0]?.message ?? "Invalid staff admin details"
+      ),
+    };
   }
 
   const roleRaw = String(formData.get("role_code") ?? "");
   if (!STAFF_ROLE_CODES.includes(roleRaw as AdminRoleCode)) {
-    return { error: "Invalid staff role." };
+    return { error: tAdmin(locale, "บทบาทผู้ดูแลไม่ถูกต้อง", "Invalid staff role.") };
   }
 
   try {
@@ -608,22 +829,34 @@ export async function createStaffAdminAction(
       password: parsed.data.password,
     });
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to create staff admin" };
+    return {
+      error: localizeAdminError(
+        locale,
+        err instanceof Error ? err.message : "Failed to create staff admin"
+      ),
+    };
   }
 
   revalidatePath("/admin/users");
-  return { success: "Staff admin account created and audited." };
+  return {
+    success: tAdmin(
+      locale,
+      "สร้างบัญชีผู้ดูแลระบบและบันทึกใน Audit Log เรียบร้อยแล้ว",
+      "Staff admin account created and audited."
+    ),
+  };
 }
 
 export async function toggleAdminActiveAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const locale = await getAdminLocale();
   let admin;
   try {
     admin = await requireAdminPermission("admins:manage");
   } catch {
-    return { error: "Forbidden." };
+    return { error: tAdmin(locale, "ไม่มีสิทธิ์ดำเนินการ", "Forbidden.") };
   }
 
   const targetId = String(formData.get("target_admin_id") ?? "");
@@ -632,38 +865,59 @@ export async function toggleAdminActiveAction(
   try {
     await setAdminUserActiveStatus(admin.id, targetId, nextActive);
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to update account status" };
+    return {
+      error: localizeAdminError(
+        locale,
+        err instanceof Error ? err.message : "Failed to update account status"
+      ),
+    };
   }
 
   revalidatePath("/admin/users");
-  return { success: nextActive ? "Admin reactivated." : "Admin deactivated and sessions revoked." };
+  return {
+    success: nextActive
+      ? tAdmin(locale, "เปิดใช้งานบัญชีผู้ดูแลเรียบร้อยแล้ว", "Admin reactivated.")
+      : tAdmin(
+          locale,
+          "ปิดใช้งานบัญชีและเพิกถอน Session ทั้งหมดเรียบร้อยแล้ว",
+          "Admin deactivated and sessions revoked."
+        ),
+  };
 }
 
 export async function changeAdminRoleAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const locale = await getAdminLocale();
   let admin;
   try {
     admin = await requireAdminPermission("admins:manage");
   } catch {
-    return { error: "Forbidden." };
+    return { error: tAdmin(locale, "ไม่มีสิทธิ์ดำเนินการ", "Forbidden.") };
   }
 
   const targetId = String(formData.get("target_admin_id") ?? "");
   const roleRaw = String(formData.get("role_code") ?? "");
   if (!STAFF_ROLE_CODES.includes(roleRaw as AdminRoleCode)) {
-    return { error: "Invalid role." };
+    return { error: tAdmin(locale, "บทบาทไม่ถูกต้อง", "Invalid role.") };
   }
 
   try {
     await updateAdminUserRole(admin.id, targetId, roleRaw as AdminRoleCode);
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to change role" };
+    return {
+      error: localizeAdminError(
+        locale,
+        err instanceof Error ? err.message : "Failed to change role"
+      ),
+    };
   }
 
   revalidatePath("/admin/users");
-  return { success: "Role updated and audited." };
+  return {
+    success: tAdmin(locale, "เปลี่ยนสิทธิ์และบันทึกลง Audit Log เรียบร้อยแล้ว", "Role updated and audited."),
+  };
 }
 
 export interface ResetLinkActionState {
@@ -688,25 +942,36 @@ export async function setAdminLocaleAction(formData: FormData): Promise<void> {
 
 const adminStrongPasswordSchema = z
   .string()
-  .min(12, "Password must be at least 12 characters / รหัสผ่านต้องยาวอย่างน้อย 12 ตัวอักษร")
+  .min(12, "Password must be at least 12 characters")
   .max(128)
-  .regex(/[A-Z]/, "Must include an uppercase letter / ต้องมีตัวพิมพ์ใหญ่")
-  .regex(/[a-z]/, "Must include a lowercase letter / ต้องมีตัวพิมพ์เล็ก")
-  .regex(/[0-9]/, "Must include a number / ต้องมีตัวเลข");
+  .regex(/[A-Z]/, "Must include an uppercase letter")
+  .regex(/[a-z]/, "Must include a lowercase letter")
+  .regex(/[0-9]/, "Must include a number");
 
 export async function changeOwnAdminPasswordAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const locale = await getAdminLocale();
   const admin = await getCurrentAdmin();
   if (!admin) {
-    return { error: "Unauthorized — Please sign in again." };
+    return {
+      error: tAdmin(
+        locale,
+        "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง",
+        "Unauthorized — Please sign in again."
+      ),
+    };
   }
 
   const pwRate = consumeRateLimit(`admin-pw:${admin.id}`, 6, 15 * 60 * 1000);
   if (!pwRate.allowed) {
     return {
-      error: `Too many password attempts. Please retry in ${pwRate.retryAfterSec} seconds.`,
+      error: tAdmin(
+        locale,
+        `มีการพยายามเปลี่ยนรหัสผ่านบ่อยเกินไป กรุณารออีก ${pwRate.retryAfterSec} วินาที`,
+        `Too many password attempts. Please retry in ${pwRate.retryAfterSec} seconds.`
+      ),
     };
   }
 
@@ -715,14 +980,20 @@ export async function changeOwnAdminPasswordAction(
   const confirmPassword = String(formData.get("confirm_password") ?? "");
 
   if (!currentPassword) {
-    return { error: "Current password is required / กรุณากรอกรหัสผ่านปัจจุบัน" };
+    return {
+      error: tAdmin(locale, "กรุณากรอกรหัสผ่านปัจจุบัน", "Current password is required."),
+    };
   }
   const pwCheck = adminStrongPasswordSchema.safeParse(newPassword);
   if (!pwCheck.success) {
-    return { error: pwCheck.error.issues[0]?.message ?? "Weak password." };
+    return {
+      error: localizeAdminError(locale, pwCheck.error.issues[0]?.message ?? "Weak password."),
+    };
   }
   if (newPassword !== confirmPassword) {
-    return { error: "New passwords do not match / รหัสผ่านใหม่ไม่ตรงกัน" };
+    return {
+      error: tAdmin(locale, "รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน", "New passwords do not match."),
+    };
   }
 
   const currentToken = await getCurrentAdminSessionToken();
@@ -733,11 +1004,14 @@ export async function changeOwnAdminPasswordAction(
     currentToken
   );
   if (!res.ok) {
-    return { error: res.message };
+    return { error: localizeAdminError(locale, res.message) };
   }
   return {
-    success:
-      "Password updated and other sessions signed out / เปลี่ยนรหัสผ่านและออกจากระบบเครื่องอื่นเรียบร้อยแล้ว",
+    success: tAdmin(
+      locale,
+      "เปลี่ยนรหัสผ่านและออกจากระบบเครื่องอื่นเรียบร้อยแล้ว",
+      "Password updated and other active sessions signed out."
+    ),
   };
 }
 
@@ -745,33 +1019,50 @@ export async function resetStaffAdminPasswordAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const locale = await getAdminLocale();
   let owner;
   try {
     owner = await requireAdminPermission("admins:manage");
   } catch {
-    return { error: "Forbidden — Owner permission required." };
+    return {
+      error: tAdmin(
+        locale,
+        "เฉพาะเจ้าของร้าน (Owner) เท่านั้นที่รีเซ็ตรหัสผ่านทีมงานได้",
+        "Forbidden — Owner permission required."
+      ),
+    };
   }
 
   const targetAdminId = String(formData.get("target_admin_id") ?? "").trim();
   const newPassword = String(formData.get("new_password") ?? "");
   if (!targetAdminId) {
-    return { error: "Missing target admin ID." };
+    return { error: tAdmin(locale, "ไม่พบรหัสบัญชีเป้าหมาย", "Missing target admin ID.") };
   }
   const pwCheck = adminStrongPasswordSchema.safeParse(newPassword);
   if (!pwCheck.success) {
-    return { error: pwCheck.error.issues[0]?.message ?? "Weak password." };
+    return {
+      error: localizeAdminError(locale, pwCheck.error.issues[0]?.message ?? "Weak password."),
+    };
   }
 
   try {
     await resetStaffAdminPassword(owner.id, targetAdminId, newPassword);
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to reset password." };
+    return {
+      error: localizeAdminError(
+        locale,
+        err instanceof Error ? err.message : "Failed to reset password."
+      ),
+    };
   }
 
   revalidatePath("/admin/users");
   return {
-    success:
-      "Password reset and target sessions revoked / รีเซ็ตรหัสผ่านและยกเลิกเซสชันเดิมเรียบร้อยแล้ว",
+    success: tAdmin(
+      locale,
+      "รีเซ็ตรหัสผ่านและยกเลิกเซสชันเดิมของบัญชีดังกล่าวเรียบร้อยแล้ว",
+      "Password reset and target sessions revoked."
+    ),
   };
 }
 
@@ -779,34 +1070,54 @@ export async function updateAdminDisplayNameAction(
   _prev: ActionState,
   formData: FormData
 ): Promise<ActionState> {
+  const locale = await getAdminLocale();
   let owner;
   try {
     owner = await requireAdminPermission("admins:manage");
   } catch {
-    return { error: "Forbidden — Owner permission required." };
+    return {
+      error: tAdmin(
+        locale,
+        "เฉพาะเจ้าของร้าน (Owner) เท่านั้นที่แก้ไขชื่อผู้ดูแลได้",
+        "Forbidden — Owner permission required."
+      ),
+    };
   }
 
   const targetAdminId = String(formData.get("target_admin_id") ?? "").trim();
   const displayName = String(formData.get("display_name") ?? "").trim();
   if (!targetAdminId) {
-    return { error: "Missing target admin ID." };
+    return { error: tAdmin(locale, "ไม่พบรหัสบัญชีเป้าหมาย", "Missing target admin ID.") };
   }
   if (displayName.length < 2 || displayName.length > 100) {
     return {
-      error: "Display name must be 2–100 characters / ชื่อแสดงผลต้องยาว 2–100 ตัวอักษร",
+      error: tAdmin(
+        locale,
+        "ชื่อแสดงผลต้องมีความยาว 2–100 ตัวอักษร",
+        "Display name must be 2–100 characters."
+      ),
     };
   }
 
   try {
     await updateAdminUserDisplayName(owner.id, targetAdminId, displayName);
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to update display name." };
+    return {
+      error: localizeAdminError(
+        locale,
+        err instanceof Error ? err.message : "Failed to update display name."
+      ),
+    };
   }
 
   revalidatePath("/admin", "layout");
   revalidatePath("/admin/users");
   return {
-    success: "Display name updated and audited / อัปเดตชื่อแสดงผลเรียบร้อยแล้ว",
+    success: tAdmin(
+      locale,
+      "อัปเดตชื่อแสดงผลและบันทึกใน Audit Log เรียบร้อยแล้ว",
+      "Display name updated and audited."
+    ),
   };
 }
 
@@ -814,18 +1125,25 @@ export async function issueCustomerResetLinkAction(
   _prev: ResetLinkActionState,
   formData: FormData
 ): Promise<ResetLinkActionState> {
+  const adminLocale = await getAdminLocale();
   let admin;
   try {
     admin = await requireAdminPermission("admins:manage");
   } catch {
-    return { error: "Forbidden — Owner permission required." };
+    return {
+      error: tAdmin(
+        adminLocale,
+        "เฉพาะเจ้าของร้าน (Owner) เท่านั้นที่ออกลิงก์รีเซ็ตรหัสผ่านลูกค้าได้",
+        "Forbidden — Owner permission required."
+      ),
+    };
   }
 
   const customerId = String(formData.get("customer_id") ?? "").trim();
   const localeRaw = String(formData.get("locale") ?? "th");
   const locale = localeRaw === "en" ? "en" : "th";
   if (!customerId) {
-    return { error: "Missing customer ID." };
+    return { error: tAdmin(adminLocale, "ไม่พบรหัสลูกค้า", "Missing customer ID.") };
   }
 
   try {
@@ -836,6 +1154,11 @@ export async function issueCustomerResetLinkAction(
       customerEmail: res.customerEmail,
     };
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to generate reset link." };
+    return {
+      error: localizeAdminError(
+        adminLocale,
+        err instanceof Error ? err.message : "Failed to generate reset link."
+      ),
+    };
   }
 }

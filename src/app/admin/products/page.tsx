@@ -3,7 +3,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { ConfirmArchiveButton } from "@/components/ConfirmArchiveButton";
-import { getAdminLocale, tAdmin } from "@/lib/admin-i18n";
+import {
+  formatAdminAvailability,
+  formatAdminProductStatus,
+  getAdminLocale,
+  tAdmin,
+} from "@/lib/admin-i18n";
 import { getCurrentAdmin, hasAnyAdminUser } from "@/lib/auth/admin-auth";
 import { listAdminProducts } from "@/lib/db/catalogue";
 import { formatThb } from "@/lib/money";
@@ -93,9 +98,11 @@ export default async function AdminProductsPage() {
                       /{p.slug} {p.is_synthetic === 1 ? "• SYNTHETIC" : ""}
                     </p>
                   </td>
-                  <td className="p-3 font-mono-archival text-[11px] uppercase">{p.status}</td>
-                  <td className="p-3 font-mono-archival text-[11px] uppercase">
-                    {p.availability.replaceAll("_", " ")}
+                  <td className="p-3 text-[11px]">
+                    {formatAdminProductStatus(locale, p.status)}
+                  </td>
+                  <td className="p-3 text-[11px]">
+                    {formatAdminAvailability(locale, p.availability)}
                   </td>
                   <td className="p-3 font-mono-archival">{p.variants.length}</td>
                   <td className="p-3 tabular-price">

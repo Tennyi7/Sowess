@@ -54,10 +54,14 @@ export function AdminAuthForm({
 
       <form action={formAction} className="mt-6 space-y-4">
         <div>
-          <label className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]">
+          <label
+            htmlFor="admin-auth-email"
+            className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]"
+          >
             {isTh ? "อีเมล" : "Email"}
           </label>
           <input
+            id="admin-auth-email"
             type="email"
             name="email"
             required
@@ -67,10 +71,14 @@ export function AdminAuthForm({
 
         {mode === "setup" && (
           <div>
-            <label className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]">
+            <label
+              htmlFor="admin-auth-display-name"
+              className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]"
+            >
               {isTh ? "ชื่อแสดงผล" : "Display Name"}
             </label>
             <input
+              id="admin-auth-display-name"
               type="text"
               name="display_name"
               required
@@ -81,10 +89,14 @@ export function AdminAuthForm({
         )}
 
         <div>
-          <label className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]">
+          <label
+            htmlFor="admin-auth-password"
+            className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]"
+          >
             {isTh ? "รหัสผ่าน" : "Password"}
           </label>
           <input
+            id="admin-auth-password"
             type="password"
             name="password"
             required
@@ -95,10 +107,14 @@ export function AdminAuthForm({
 
         {mode === "setup" && requireBootstrapSecret && (
           <div>
-            <label className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]">
+            <label
+              htmlFor="admin-auth-bootstrap-secret"
+              className="block font-mono-archival text-[11px] tracking-[0.1em] uppercase text-[#595959]"
+            >
               {isTh ? "รหัสยืนยันการตั้งค่าระบบ (Bootstrap Secret)" : "Setup Authorization Secret"}
             </label>
             <input
+              id="admin-auth-bootstrap-secret"
               type="password"
               name="bootstrap_secret"
               required

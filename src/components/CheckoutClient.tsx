@@ -223,8 +223,11 @@ export function CheckoutClient({
             </h2>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs text-[#595959]">{dict.checkout.fullName}</label>
+                <label htmlFor="checkout-name" className="block text-xs text-[#595959]">
+                  {dict.checkout.fullName}
+                </label>
                 <input
+                  id="checkout-name"
                   required
                   value={form.customer_name}
                   onChange={(e) => setForm((f) => ({ ...f, customer_name: e.target.value }))}
@@ -233,8 +236,11 @@ export function CheckoutClient({
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs text-[#595959]">{dict.checkout.phone}</label>
+                  <label htmlFor="checkout-phone" className="block text-xs text-[#595959]">
+                    {dict.checkout.phone}
+                  </label>
                   <input
+                    id="checkout-phone"
                     required
                     type="tel"
                     value={form.customer_phone}
@@ -244,10 +250,11 @@ export function CheckoutClient({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#595959]">
+                  <label htmlFor="checkout-email" className="block text-xs text-[#595959]">
                     {dict.checkout.emailOptional}
                   </label>
                   <input
+                    id="checkout-email"
                     type="email"
                     value={form.customer_email}
                     onChange={(e) => setForm((f) => ({ ...f, customer_email: e.target.value }))}
@@ -265,8 +272,11 @@ export function CheckoutClient({
             </h2>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs text-[#595959]">{dict.checkout.addressLine}</label>
+                <label htmlFor="checkout-address" className="block text-xs text-[#595959]">
+                  {dict.checkout.addressLine}
+                </label>
                 <input
+                  id="checkout-address"
                   required
                   value={form.shipping_address_line}
                   onChange={(e) =>
@@ -277,8 +287,11 @@ export function CheckoutClient({
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs text-[#595959]">{dict.checkout.subdistrict}</label>
+                  <label htmlFor="checkout-subdistrict" className="block text-xs text-[#595959]">
+                    {dict.checkout.subdistrict}
+                  </label>
                   <input
+                    id="checkout-subdistrict"
                     required
                     value={form.subdistrict}
                     onChange={(e) => setForm((f) => ({ ...f, subdistrict: e.target.value }))}
@@ -286,8 +299,11 @@ export function CheckoutClient({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#595959]">{dict.checkout.district}</label>
+                  <label htmlFor="checkout-district" className="block text-xs text-[#595959]">
+                    {dict.checkout.district}
+                  </label>
                   <input
+                    id="checkout-district"
                     required
                     value={form.district}
                     onChange={(e) => setForm((f) => ({ ...f, district: e.target.value }))}
@@ -297,8 +313,11 @@ export function CheckoutClient({
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs text-[#595959]">{dict.checkout.province}</label>
+                  <label htmlFor="checkout-province" className="block text-xs text-[#595959]">
+                    {dict.checkout.province}
+                  </label>
                   <input
+                    id="checkout-province"
                     required
                     value={form.province}
                     onChange={(e) => setForm((f) => ({ ...f, province: e.target.value }))}
@@ -306,8 +325,11 @@ export function CheckoutClient({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#595959]">{dict.checkout.postalCode}</label>
+                  <label htmlFor="checkout-postal" className="block text-xs text-[#595959]">
+                    {dict.checkout.postalCode}
+                  </label>
                   <input
+                    id="checkout-postal"
                     required
                     maxLength={5}
                     pattern="[0-9]{5}"
@@ -320,18 +342,22 @@ export function CheckoutClient({
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs text-[#595959]">
+                  <label htmlFor="checkout-delivery-note" className="block text-xs text-[#595959]">
                     {dict.checkout.deliveryNote}
                   </label>
                   <input
+                    id="checkout-delivery-note"
                     value={form.delivery_note}
                     onChange={(e) => setForm((f) => ({ ...f, delivery_note: e.target.value }))}
                     className="mt-1 h-11 w-full border border-[#E2E1DD] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#595959]">{dict.checkout.orderNote}</label>
+                  <label htmlFor="checkout-order-note" className="block text-xs text-[#595959]">
+                    {dict.checkout.orderNote}
+                  </label>
                   <input
+                    id="checkout-order-note"
                     value={form.order_note}
                     onChange={(e) => setForm((f) => ({ ...f, order_note: e.target.value }))}
                     className="mt-1 h-11 w-full border border-[#E2E1DD] bg-white px-3 text-sm focus:border-[#111111] focus:outline-none"

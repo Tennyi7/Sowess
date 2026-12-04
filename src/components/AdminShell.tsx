@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { adminLogoutAction, setAdminLocaleAction } from "@/app/admin/actions";
+import { HtmlLangSync } from "@/components/HtmlLangSync";
 import { formatAdminRoleLabel, getAdminLocale, tAdmin } from "@/lib/admin-i18n";
 import { getCurrentAdmin } from "@/lib/auth/admin-auth";
 
@@ -20,6 +21,7 @@ export async function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div lang={locale} className="min-h-screen bg-[#F7F6F3] text-[#111111]">
+      <HtmlLangSync locale={locale} />
       <header className="border-b border-[#E2E1DD] bg-[#0A0A0A] text-[#FAFAFA]">
         <div className="mx-auto flex h-14 max-w-[1360px] items-center justify-between gap-3 px-4 sm:px-8">
           <div className="flex items-center gap-6">

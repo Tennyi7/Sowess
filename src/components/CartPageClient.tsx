@@ -130,7 +130,7 @@ export function CartPageClient({ locale }: { locale: Locale }) {
                           <button
                             type="button"
                             onClick={() => updateQty(line.variantId, line.quantity - 1)}
-                            aria-label="Decrease quantity"
+                            aria-label={locale === "th" ? "ลดจำนวนสินค้า" : "Decrease quantity"}
                             className="inline-flex h-9 w-9 items-center justify-center hover:bg-[#F7F6F3]"
                           >
                             <Minus className="h-3.5 w-3.5" />
@@ -141,7 +141,7 @@ export function CartPageClient({ locale }: { locale: Locale }) {
                           <button
                             type="button"
                             onClick={() => updateQty(line.variantId, line.quantity + 1)}
-                            aria-label="Increase quantity"
+                            aria-label={locale === "th" ? "เพิ่มจำนวนสินค้า" : "Increase quantity"}
                             className="inline-flex h-9 w-9 items-center justify-center hover:bg-[#F7F6F3]"
                           >
                             <Plus className="h-3.5 w-3.5" />
@@ -202,17 +202,22 @@ export function CartPageClient({ locale }: { locale: Locale }) {
 
               <p className="text-xs leading-relaxed text-[#595959]">{dict.cart.reservationNote}</p>
 
-              <Link
-                href={`/${locale}/checkout`}
-                aria-disabled={quote?.hasUnavailable}
-                className={`flex h-12 w-full items-center justify-center font-mono-archival text-[11px] font-medium tracking-[0.14em] uppercase ${
-                  quote?.hasUnavailable
-                    ? "pointer-events-none bg-[#ECEBE8] text-[#8C8C8C]"
-                    : "bg-[#0A0A0A] text-[#FAFAFA] hover:bg-[#222222]"
-                }`}
-              >
-                {dict.cart.proceedCheckout}
-              </Link>
+              {quote?.hasUnavailable || quoteError || !quote ? (
+                <button
+                  type="button"
+                  disabled
+                  className="flex h-12 w-full cursor-not-allowed items-center justify-center bg-[#ECEBE8] font-mono-archival text-[11px] font-medium tracking-[0.14em] uppercase text-[#8C8C8C]"
+                >
+                  {dict.cart.proceedCheckout}
+                </button>
+              ) : (
+                <Link
+                  href={`/${locale}/checkout`}
+                  className="flex h-12 w-full items-center justify-center bg-[#0A0A0A] font-mono-archival text-[11px] font-medium tracking-[0.14em] uppercase text-[#FAFAFA] hover:bg-[#222222]"
+                >
+                  {dict.cart.proceedCheckout}
+                </Link>
+              )}
             </div>
           </div>
         </div>

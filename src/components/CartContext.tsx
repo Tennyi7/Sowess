@@ -147,6 +147,9 @@ export function CartProvider({
     setQuote(null);
   }, []);
 
+  const openDrawer = useCallback(() => setDrawerOpen(true), []);
+  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+
   const totalCount = items.reduce((sum, i) => sum + i.quantity, 0);
 
   return (
@@ -159,8 +162,8 @@ export function CartProvider({
         quote,
         loadingQuote,
         quoteError,
-        openDrawer: () => setDrawerOpen(true),
-        closeDrawer: () => setDrawerOpen(false),
+        openDrawer,
+        closeDrawer,
         addItem,
         updateQty,
         removeItem,
@@ -195,6 +198,15 @@ function SlideOverCartDrawer({ locale }: { locale: Locale }) {
   } = useCart();
   const dict = getDictionary(locale);
 
+  useEffect(() => {
+    if (!drawerOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") closeDrawer();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawerOpen, closeDrawer]);
+
   if (!drawerOpen) return null;
 
   return (
@@ -205,6 +217,8 @@ function SlideOverCartDrawer({ locale }: { locale: Locale }) {
         aria-hidden="true"
       />
       <aside
+        role="dialog"
+        aria-modal="true"
         aria-label={dict.cart.title}
         className="relative z-10 flex h-full w-full max-w-[440px] flex-col bg-white text-[#111111]"
       >
@@ -325,7 +339,7 @@ function SlideOverCartDrawer({ locale }: { locale: Locale }) {
                         <button
                           type="button"
                           onClick={() => updateQty(line.variantId, line.quantity - 1)}
-                          aria-label="Decrease quantity"
+                          aria-label={locale === "th" ? "ลดจำนวนสินค้า" : "Decrease quantity"}
                           className="inline-flex h-8 w-8 items-center justify-center hover:bg-[#F7F6F3]"
                         >
                           <Minus className="h-3 w-3" />
@@ -336,7 +350,7 @@ function SlideOverCartDrawer({ locale }: { locale: Locale }) {
                         <button
                           type="button"
                           onClick={() => updateQty(line.variantId, line.quantity + 1)}
-                          aria-label="Increase quantity"
+                          aria-label={locale === "th" ? "เพิ่มจำนวนสินค้า" : "Increase quantity"}
                           className="inline-flex h-8 w-8 items-center justify-center hover:bg-[#F7F6F3]"
                         >
                           <Plus className="h-3 w-3" />
@@ -370,18 +384,23 @@ function SlideOverCartDrawer({ locale }: { locale: Locale }) {
             <p className="text-[11px] text-[#595959]">{dict.cart.reservationNote}</p>
 
             <div className="space-y-2 pt-1">
-              <Link
-                href={`/${locale}/checkout`}
-                onClick={closeDrawer}
-                aria-disabled={quote?.hasUnavailable}
-                className={`flex h-12 w-full items-center justify-center font-mono-archival text-[11px] font-medium tracking-[0.14em] uppercase transition-colors ${
-                  quote?.hasUnavailable
-                    ? "pointer-events-none bg-[#ECEBE8] text-[#8C8C8C]"
-                    : "bg-[#0A0A0A] text-[#FAFAFA] hover:bg-[#222222]"
-                }`}
-              >
-                {dict.cart.proceedCheckout}
-              </Link>
+              {quote?.hasUnavailable || quoteError || !quote ? (
+                <button
+                  type="button"
+                  disabled
+                  className="flex h-12 w-full cursor-not-allowed items-center justify-center bg-[#ECEBE8] font-mono-archival text-[11px] font-medium tracking-[0.14em] uppercase text-[#8C8C8C]"
+                >
+                  {dict.cart.proceedCheckout}
+                </button>
+              ) : (
+                <Link
+                  href={`/${locale}/checkout`}
+                  onClick={closeDrawer}
+                  className="flex h-12 w-full items-center justify-center bg-[#0A0A0A] font-mono-archival text-[11px] font-medium tracking-[0.14em] uppercase text-[#FAFAFA] transition-colors hover:bg-[#222222]"
+                >
+                  {dict.cart.proceedCheckout}
+                </Link>
+              )}
               <Link
                 href={`/${locale}/cart`}
                 onClick={closeDrawer}

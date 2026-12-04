@@ -125,7 +125,11 @@ export default async function AdminEditProductPage({
             </div>
           )}
 
-          <AdminAddVariantForm productId={product.id} locale={locale} />
+          <AdminAddVariantForm
+            productId={product.id}
+            locale={locale}
+            canAdjustInventory={canAdjustInventory}
+          />
         </div>
       </div>
     </AdminShell>

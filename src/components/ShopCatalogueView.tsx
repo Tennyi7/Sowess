@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { ProductCard } from "@/components/ProductCard";
+import { ShopSortSelect } from "@/components/ShopSortSelect";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import type { ProductWithDetails } from "@/lib/db/catalogue";
 
@@ -130,7 +131,7 @@ export function ShopCatalogueView({
           {activeCategory !== "all" && (
             <input type="hidden" name="category" value={activeCategory} />
           )}
-          {activeAvailability !== "all" && (
+          {!isAvailabilityCollection && activeAvailability !== "all" && (
             <input type="hidden" name="availability" value={activeAvailability} />
           )}
           <div className="relative w-full sm:w-64 lg:w-56">
@@ -143,16 +144,16 @@ export function ShopCatalogueView({
               className="h-10 w-full border border-[#E2E1DD] bg-white pl-9 pr-3 text-xs text-[#111111] placeholder:text-[#8C8C8C] focus:border-[#111111] focus:outline-none"
             />
           </div>
-          <select
-            name="sort"
+          <ShopSortSelect
+            key={activeSort}
             defaultValue={activeSort}
-            aria-label={dict.shop.sortLabel}
-            className="h-10 flex-1 sm:flex-none border border-[#E2E1DD] bg-white px-3 font-mono-archival text-[11px] tracking-[0.06em] uppercase text-[#111111]"
-          >
-            <option value="newest">{dict.shop.sortNewest}</option>
-            <option value="price_asc">{dict.shop.sortPriceAsc}</option>
-            <option value="price_desc">{dict.shop.sortPriceDesc}</option>
-          </select>
+            ariaLabel={dict.shop.sortLabel}
+            options={[
+              { value: "newest", label: dict.shop.sortNewest },
+              { value: "price_asc", label: dict.shop.sortPriceAsc },
+              { value: "price_desc", label: dict.shop.sortPriceDesc },
+            ]}
+          />
           <button
             type="submit"
             className="h-10 bg-[#0A0A0A] px-4 font-mono-archival text-[11px] tracking-[0.12em] uppercase text-[#FAFAFA] hover:bg-[#222222]"

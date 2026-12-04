@@ -32,10 +32,14 @@ export function TrackOrderClient({ locale }: { locale: Locale }) {
 
       <form onSubmit={handleSubmit} className="mt-8 space-y-4 border border-[#E2E1DD] bg-white p-6">
         <div>
-          <label className="block font-mono-archival text-[11px] uppercase text-[#595959]">
+          <label
+            htmlFor="track-order-ref"
+            className="block font-mono-archival text-[11px] uppercase text-[#595959]"
+          >
             {dict.order.orderRefLabel}
           </label>
           <input
+            id="track-order-ref"
             required
             value={orderRef}
             onChange={(e) => setOrderRef(e.target.value)}
@@ -44,10 +48,14 @@ export function TrackOrderClient({ locale }: { locale: Locale }) {
           />
         </div>
         <div>
-          <label className="block font-mono-archival text-[11px] uppercase text-[#595959]">
+          <label
+            htmlFor="track-order-token"
+            className="block font-mono-archival text-[11px] uppercase text-[#595959]"
+          >
             {dict.order.tokenLabel}
           </label>
           <input
+            id="track-order-token"
             required
             value={token}
             onChange={(e) => setToken(e.target.value)}

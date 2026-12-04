@@ -75,8 +75,11 @@ export function CustomerResetPasswordClient({
           <form action={formAction} className="mt-6 space-y-4">
             <input type="hidden" name="token" value={token} />
             <div>
-              <label className="block text-xs text-[#595959]">{dict.account.newPassword}</label>
+              <label htmlFor="reset-new-password" className="block text-xs text-[#595959]">
+                {dict.account.newPassword}
+              </label>
               <input
+                id="reset-new-password"
                 name="new_password"
                 type="password"
                 required
@@ -87,8 +90,11 @@ export function CustomerResetPasswordClient({
               <p className="mt-1 text-[11px] text-[#595959]">{dict.account.passwordHint}</p>
             </div>
             <div>
-              <label className="block text-xs text-[#595959]">{dict.account.confirmPassword}</label>
+              <label htmlFor="reset-confirm-password" className="block text-xs text-[#595959]">
+                {dict.account.confirmPassword}
+              </label>
               <input
+                id="reset-confirm-password"
                 name="confirm_password"
                 type="password"
                 required

@@ -75,10 +75,14 @@ export function AdminProductForm({
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            <label
+              htmlFor="prod-title-th"
+              className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]"
+            >
               {isTh ? "ชื่อสินค้า (ภาษาไทย) *" : "Title (TH) *"}
             </label>
             <input
+              id="prod-title-th"
               name="title_th"
               required
               defaultValue={product?.title_th ?? ""}
@@ -96,10 +100,14 @@ export function AdminProductForm({
             </p>
           </div>
           <div>
-            <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            <label
+              htmlFor="prod-title-en"
+              className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]"
+            >
               {isTh ? "ชื่อสินค้า (ภาษาอังกฤษ) *" : "Title (EN) *"}
             </label>
             <input
+              id="prod-title-en"
               name="title_en"
               required
               value={titleEn}
@@ -117,11 +125,15 @@ export function AdminProductForm({
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
-            <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            <label
+              htmlFor="prod-slug"
+              className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]"
+            >
               {isTh ? "Slug (ลิงก์สินค้า) *" : "Slug (Product URL) *"}
             </label>
             <div className="mt-1.5 flex gap-1.5">
               <input
+                id="prod-slug"
                 name="slug"
                 required
                 value={slug}
@@ -155,10 +167,14 @@ export function AdminProductForm({
           </div>
 
           <div>
-            <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            <label
+              htmlFor="prod-category"
+              className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]"
+            >
               {isTh ? "หมวดหมู่ *" : "Category *"}
             </label>
             <select
+              id="prod-category"
               name="category_slug"
               defaultValue={product?.category_slug ?? "tops"}
               className="mt-1.5 h-10 w-full border border-[#E2E1DD] bg-white px-3 text-sm"
@@ -176,10 +192,14 @@ export function AdminProductForm({
           </div>
 
           <div>
-            <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            <label
+              htmlFor="prod-status"
+              className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]"
+            >
               {isTh ? "สถานะสินค้า *" : "Status *"}
             </label>
             <select
+              id="prod-status"
               name="status"
               defaultValue={product?.status ?? "draft"}
               className="mt-1.5 h-10 w-full border border-[#E2E1DD] bg-white px-3 text-sm"
@@ -206,10 +226,14 @@ export function AdminProductForm({
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            <label
+              htmlFor="prod-desc-th"
+              className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]"
+            >
               {isTh ? "รายละเอียดสินค้า (ภาษาไทย) *" : "Description (TH) *"}
             </label>
             <textarea
+              id="prod-desc-th"
               name="description_th"
               required
               rows={4}
@@ -228,10 +252,14 @@ export function AdminProductForm({
             </p>
           </div>
           <div>
-            <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            <label
+              htmlFor="prod-desc-en"
+              className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]"
+            >
               {isTh ? "รายละเอียดสินค้า (ภาษาอังกฤษ) *" : "Description (EN) *"}
             </label>
             <textarea
+              id="prod-desc-en"
               name="description_en"
               required
               rows={4}
@@ -256,10 +284,14 @@ export function AdminProductForm({
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
-            <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            <label
+              htmlFor="prod-collection"
+              className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]"
+            >
               {isTh ? "คอลเลกชัน (Collection Slug) *" : "Collection Slug *"}
             </label>
             <input
+              id="prod-collection"
               name="collection_slug"
               required
               defaultValue={product?.collection_slug ?? "drop-01"}
@@ -273,10 +305,14 @@ export function AdminProductForm({
             </p>
           </div>
           <div>
-            <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            <label
+              htmlFor="prod-size-guide-th"
+              className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]"
+            >
               {isTh ? "ตารางไซส์ (ภาษาไทย — ไม่บังคับ)" : "Size Guide (TH — Optional)"}
             </label>
             <input
+              id="prod-size-guide-th"
               name="size_guide_th"
               defaultValue={product?.size_guide_th ?? ""}
               placeholder='ตัวอย่าง: S อก 44" ยาว 27" | M อก 46" ยาว 28" | L อก 48" ยาว 29"'
@@ -289,10 +325,14 @@ export function AdminProductForm({
             </p>
           </div>
           <div>
-            <label className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]">
+            <label
+              htmlFor="prod-size-guide-en"
+              className="block font-mono-archival text-[11px] tracking-[0.08em] uppercase text-[#595959]"
+            >
               {isTh ? "ตารางไซส์ (ภาษาอังกฤษ — ไม่บังคับ)" : "Size Guide (EN — Optional)"}
             </label>
             <input
+              id="prod-size-guide-en"
               name="size_guide_en"
               defaultValue={product?.size_guide_en ?? ""}
               placeholder='e.g., S Chest 44" Length 27" | M Chest 46" Length 28" | L Chest 48" Length 29"'

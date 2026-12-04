@@ -1,4 +1,4 @@
-import { getDb, queryInChunks, type DbAdapter } from "@/lib/db/adapter";
+import { getDb, queryInChunks, type DbAdapter, type SqlValue } from "@/lib/db/adapter";
 import {
   generateRandomHex,
   recordAuditLog,
@@ -807,4 +807,160 @@ export async function listAdminOrders(
     byOrder.set(item.order_id, arr);
   }
   return orders.map((o) => ({ ...o, items: byOrder.get(o.id) ?? [] }));
+}
+
+export interface AdminOrderKpiSummary {
+  allOrdersCount: number;
+  periodOrdersCount: number;
+  pendingPaymentReviews: number;
+  grossOrderSatang: number;
+}
+
+/**
+ * Computes Admin Overview order KPIs directly in SQL with optional UTC date bounds,
+ * avoiding loading all orders & order items into Workers memory.
+ */
+export async function getAdminOrderKpiSummary(
+  options: { startUtcIso?: string | null; endUtcIso?: string | null } = {},
+  dbArg?: DbAdapter
+): Promise<AdminOrderKpiSummary> {
+  const db = dbArg ?? (await getDb());
+  await releaseExpiredReservations(db);
+
+  const clauses: string[] = [];
+  const params: SqlValue[] = [];
+  if (options.startUtcIso) {
+    clauses.push("created_at >= ?");
+    params.push(options.startUtcIso);
+  }
+  if (options.endUtcIso) {
+    clauses.push("created_at < ?");
+    params.push(options.endUtcIso);
+  }
+  const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+
+  const [allRow, periodRow] = await Promise.all([
+    db.get<{ cnt: number }>("SELECT COUNT(*) AS cnt FROM orders"),
+    db.get<{
+      period_cnt: number;
+      pending_reviews: number | null;
+      gross_satang: number | null;
+    }>(
+      `SELECT COUNT(*) AS period_cnt,
+              SUM(CASE WHEN payment_status = 'payment_review' THEN 1 ELSE 0 END) AS pending_reviews,
+              SUM(CASE WHEN fulfilment_status != 'cancelled' THEN grand_total_satang ELSE 0 END) AS gross_satang
+       FROM orders
+       ${whereSql}`,
+      params
+    ),
+  ]);
+
+  return {
+    allOrdersCount: Number(allRow?.cnt ?? 0),
+    periodOrdersCount: Number(periodRow?.period_cnt ?? 0),
+    pendingPaymentReviews: Number(periodRow?.pending_reviews ?? 0),
+    grossOrderSatang: Number(periodRow?.gross_satang ?? 0),
+  };
+}
+
+export interface AdminOrdersPageResult {
+  orders: OrderWithItems[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+const VALID_PAYMENT_FILTERS = new Set([
+  "awaiting_payment",
+  "payment_review",
+  "paid",
+  "rejected",
+  "needs_review",
+  "refunded",
+]);
+const VALID_FULFILMENT_FILTERS = new Set([
+  "unfulfilled",
+  "processing",
+  "partially_fulfilled",
+  "shipped",
+  "completed",
+  "cancelled",
+]);
+
+/**
+ * SQL-filtered and paginated order listing for `/admin/orders`.
+ */
+export async function listAdminOrdersPage(
+  options: {
+    page?: number;
+    pageSize?: number;
+    paymentStatus?: string;
+    fulfilmentStatus?: string;
+    search?: string;
+  } = {},
+  dbArg?: DbAdapter
+): Promise<AdminOrdersPageResult> {
+  const db = dbArg ?? (await getDb());
+  await releaseExpiredReservations(db);
+
+  const pageSize = Math.min(100, Math.max(1, options.pageSize ?? 25));
+  const requestedPage = Math.max(1, options.page ?? 1);
+
+  const clauses: string[] = [];
+  const params: SqlValue[] = [];
+  if (options.paymentStatus && VALID_PAYMENT_FILTERS.has(options.paymentStatus)) {
+    clauses.push("payment_status = ?");
+    params.push(options.paymentStatus);
+  }
+  if (options.fulfilmentStatus && VALID_FULFILMENT_FILTERS.has(options.fulfilmentStatus)) {
+    clauses.push("fulfilment_status = ?");
+    params.push(options.fulfilmentStatus);
+  }
+  if (options.search?.trim()) {
+    const q = `%${options.search.trim().toLowerCase()}%`;
+    clauses.push(
+      "(LOWER(order_ref) LIKE ? OR LOWER(customer_name) LIKE ? OR LOWER(customer_phone) LIKE ?)"
+    );
+    params.push(q, q, q);
+  }
+
+  const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+  const countRow = await db.get<{ cnt: number }>(
+    `SELECT COUNT(*) AS cnt FROM orders ${whereSql}`,
+    params
+  );
+  const totalCount = Number(countRow?.cnt ?? 0);
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const page = Math.min(requestedPage, totalPages);
+  const offset = (page - 1) * pageSize;
+
+  const orders = await db.all<OrderRow>(
+    `SELECT * FROM orders ${whereSql} ORDER BY created_at DESC LIMIT ? OFFSET ?`,
+    [...params, pageSize, offset]
+  );
+  if (orders.length === 0) {
+    return { orders: [], totalCount, page, pageSize, totalPages };
+  }
+
+  const ids = orders.map((o) => o.id);
+  const allItems = await queryInChunks<OrderItemRow>(
+    db,
+    ids,
+    (ph) => `SELECT * FROM order_items WHERE order_id IN (${ph})`
+  );
+  const byOrder = new Map<string, OrderItemRow[]>();
+  for (const item of allItems) {
+    const arr = byOrder.get(item.order_id) ?? [];
+    arr.push(item);
+    byOrder.set(item.order_id, arr);
+  }
+
+  return {
+    orders: orders.map((o) => ({ ...o, items: byOrder.get(o.id) ?? [] })),
+    totalCount,
+    page,
+    pageSize,
+    totalPages,
+  };
 }
