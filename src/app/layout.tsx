@@ -10,6 +10,9 @@ export const metadata: Metadata = {
   },
   description:
     "SOWESS BKK official storefront. Minimal Luxury Streetwear blended with Vintage, Retro, and Underground identity.",
+  icons: {
+    icon: "/brand/sowess-logo-official.jpg",
+  },
   openGraph: {
     siteName: "SOWESS BKK",
     title: "SOWESS BKK — Sow the thought. Wear the truth.",
@@ -22,7 +25,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="th" suppressHydrationWarning>
+    <html lang="th" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

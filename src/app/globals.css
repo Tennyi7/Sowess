@@ -52,7 +52,7 @@ body {
 }
 
 .font-mono-archival {
-  font-family: var(--font-ibm-mono), ui-monospace, monospace;
+  font-family: var(--font-ibm-mono), var(--font-ibm-thai), ui-monospace, monospace;
 }
 
 .tabular-price {
